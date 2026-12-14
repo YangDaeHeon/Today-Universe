@@ -246,7 +246,7 @@
         <button id="orbit-toggle-btn" class="primary">궤적 표시 ON</button>
       </div>
       <div class="help-text">
-        천체 클릭: 줌 35° + 자동 추적 및 이동 · 비추적 시: 휴대폰 방향 연동 또는 360° 드래그 · 핀치/휠: 줌
+        천체 클릭: 줌 35° + 자동 추적(1x 실제 실시간) · 비추적 시: 휴대폰 안정화 시점 또는 360° 드래그 · 핀치/휠: 줌
       </div>
     </div>
 
@@ -287,7 +287,9 @@
     let pitchVel = 0;
     let fovDeg = 65;
 
+    // 실제 경과 시간(ms)을 정확히 누적해 오차 방지
     let observerDate = new Date();
+    let elapsedCarryMs = 0;
     let isPlaying = false;
     let speedMultiplier = 1;
     let showOrbitPath = true;
@@ -295,10 +297,11 @@
     let selectedBodyKey = null;
     let isTracking = false;
 
+    // 센서 안정화 상태(목표 각도 + 부드러운 추종)
     let sensorEnabled = false;
     let sensorHasData = false;
-    let sensorYawDeg = 180;
-    let sensorPitchDeg = 18;
+    let targetSensorYawDeg = 180;
+    let targetSensorPitchDeg = 18;
 
     const container = document.getElementById('scene-container');
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -366,6 +369,10 @@
       return new THREE.Vector3(x, y, z);
     }
 
+    function shortestAngleDeltaDeg(fromDeg, toDeg) {
+      return ((toDeg - fromDeg + 540) % 360) - 180;
+    }
+
     const orbitLineGeo = new THREE.BufferGeometry();
     const orbitLineMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
@@ -391,7 +398,7 @@
         sensorBadge.classList.remove('active');
         sensorBtn.textContent = '휴대폰 센서 ON';
       } else if (sensorHasData) {
-        sensorBadge.textContent = '센서 연동 중';
+        sensorBadge.textContent = '센서 안정 연동 중';
         sensorBadge.classList.add('active');
         sensorBtn.textContent = '휴대폰 센서 OFF';
       } else {
@@ -409,32 +416,52 @@
       fovLabel.textContent = `${Math.round(fovDeg)}°`;
     }
 
+    // 기기 자세(alpha, beta, gamma + 화면 회전)를 안정적인 방위각/고도로 변환
+    const deg2rad = THREE.MathUtils.degToRad;
+    const rad2deg = THREE.MathUtils.radToDeg;
+    const eulerZYX = new THREE.Euler();
+    const quatDevice = new THREE.Quaternion();
+    const quatScreen = new THREE.Quaternion();
+    const quatWorldToSky = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    const vecForward = new THREE.Vector3();
+    const zAxis = new THREE.Vector3(0, 0, 1);
+
     function handleDeviceOrientation(event) {
       if (!sensorEnabled) return;
-      if (event.beta === null && event.gamma === null && event.alpha === null) return;
+      if (event.beta === null || event.gamma === null) return;
+
+      const alphaRad = deg2rad(typeof event.alpha === 'number' && !Number.isNaN(event.alpha) ? event.alpha : 0);
+      const betaRad = deg2rad(event.beta);
+      const gammaRad = deg2rad(event.gamma);
 
       const screenAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
         ? window.screen.orientation.angle
         : (Number(window.orientation) || 0);
+      const orientRad = deg2rad(screenAngle);
 
-      let azimuth = yawDeg;
+      // 휴대폰 뒷면(-Z) 또는 화면 법선 기준 시선 벡터 계산 후 하늘 좌표계로 사상
+      eulerZYX.set(betaRad, alphaRad, -gammaRad, 'YXZ');
+      quatDevice.setFromEuler(eulerZYX);
+      quatScreen.setFromAxisAngle(zAxis, -orientRad);
+
+      vecForward.set(0, 0, -1).applyQuaternion(quatDevice).applyQuaternion(quatScreen).applyQuaternion(quatWorldToSky);
+
+      const horizLen = Math.hypot(vecForward.x, vecForward.z);
+      let altDeg = rad2deg(Math.atan2(vecForward.y, horizLen));
+
+      // iOS compass heading이 있으면 방위각 보정
+      let azDeg;
       if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
-        azimuth = (event.webkitCompassHeading + screenAngle + 360) % 360;
-      } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
-        azimuth = ((360 - event.alpha) + screenAngle + 360) % 360;
+        azDeg = (event.webkitCompassHeading + screenAngle + 360) % 360;
+      } else {
+        azDeg = (rad2deg(Math.atan2(vecForward.x, -vecForward.z)) + 360) % 360;
       }
 
-      const beta = typeof event.beta === 'number' ? event.beta : 90;
-      const altitude = THREE.MathUtils.clamp(beta - 90, -89.9, 89.9);
-
-      sensorYawDeg = azimuth;
-      sensorPitchDeg = altitude;
-      sensorHasData = true;
-      updateSensorBadge();
-
-      if (!isTracking) {
-        yawDeg = sensorYawDeg;
-        pitchDeg = sensorPitchDeg;
+      if (Number.isFinite(azDeg) && Number.isFinite(altDeg)) {
+        targetSensorYawDeg = azDeg;
+        targetSensorPitchDeg = THREE.MathUtils.clamp(altDeg, -89.9, 89.9);
+        sensorHasData = true;
+        updateSensorBadge();
       }
     }
 
@@ -534,6 +561,7 @@
       }
       if (autoPlayMotion && !isPlaying) {
         isPlaying = true;
+        elapsedCarryMs = 0;
         updatePlayButtonLabel();
       }
       updateTrackingBadges();
@@ -544,10 +572,6 @@
       if (!isTracking) return;
       isTracking = false;
       updateTrackingBadges();
-      if (sensorEnabled && sensorHasData) {
-        yawDeg = sensorYawDeg;
-        pitchDeg = sensorPitchDeg;
-      }
     }
 
     function updateTrackingBadges() {
@@ -605,6 +629,7 @@
       const [y, m, d] = dateInput.value.split('-').map(Number);
       const [hh, mm] = timeInput.value.split(':').map(Number);
       observerDate = new Date(y, m - 1, d, hh, mm, 0, 0);
+      elapsedCarryMs = 0;
       updateCelestialPositions();
     }
 
@@ -618,11 +643,13 @@
 
     playBtn.addEventListener('click', () => {
       isPlaying = !isPlaying;
+      elapsedCarryMs = 0;
       updatePlayButtonLabel();
     });
 
     document.getElementById('now-btn').addEventListener('click', () => {
       observerDate = new Date();
+      elapsedCarryMs = 0;
       syncInputsFromDate(observerDate);
       updateCelestialPositions();
     });
@@ -829,23 +856,41 @@
     }
 
     let lastFrameTime = performance.now();
+    let lastClockSyncMs = observerDate.getTime();
 
     function animate(now) {
       requestAnimationFrame(animate);
-      const dtSec = Math.min((now - lastFrameTime) / 1000, 0.1);
+      const rawDtMs = Math.min(now - lastFrameTime, 100);
+      const dtSec = rawDtMs / 1000;
       lastFrameTime = now;
 
       if (isPlaying) {
-        const effectiveSpeed = speedMultiplier === 1 ? 60 : speedMultiplier;
-        observerDate = new Date(observerDate.getTime() + dtSec * 1000 * effectiveSpeed);
-        syncInputsFromDate(observerDate);
-        updateCelestialPositions();
+        // 정확한 배속(1배속 = 1초당 1초)으로 누적
+        elapsedCarryMs += rawDtMs * speedMultiplier;
+        const wholeMs = Math.trunc(elapsedCarryMs);
+        if (wholeMs > 0) {
+          observerDate = new Date(observerDate.getTime() + wholeMs);
+          elapsedCarryMs -= wholeMs;
+          updateCelestialPositions();
+
+          // 분 단위가 바뀔 때만 입력칸 갱신(입력 방해 최소화)
+          const minuteStamp = Math.floor(observerDate.getTime() / 60000);
+          const prevMinuteStamp = Math.floor(lastClockSyncMs / 60000);
+          if (minuteStamp !== prevMinuteStamp) {
+            syncInputsFromDate(observerDate);
+            lastClockSyncMs = observerDate.getTime();
+          }
+        }
       }
 
       if (!isTracking && dragMode === 'none') {
         if (sensorEnabled && sensorHasData) {
-          yawDeg = sensorYawDeg;
-          pitchDeg = sensorPitchDeg;
+          // 최단 각도 + 부드러운 추종으로 휘저어도 날리지 않게 안정화
+          const smoothFactor = 1 - Math.exp(-dtSec * 10);
+          const dYaw = shortestAngleDeltaDeg(yawDeg, targetSensorYawDeg);
+          const dPitch = targetSensorPitchDeg - pitchDeg;
+          yawDeg = (yawDeg + dYaw * smoothFactor + 360) % 360;
+          pitchDeg = THREE.MathUtils.clamp(pitchDeg + dPitch * smoothFactor, -89.9, 89.9);
         } else if (Math.abs(yawVel) > 0.005 || Math.abs(pitchVel) > 0.005) {
           yawDeg = (yawDeg + yawVel + 360) % 360;
           pitchDeg = THREE.MathUtils.clamp(pitchDeg + pitchVel, -89.9, 89.9);
