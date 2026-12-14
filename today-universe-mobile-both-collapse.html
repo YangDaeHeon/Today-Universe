@@ -1,0 +1,3207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Today universe.</title>
+  <link rel="manifest" id="app-manifest-link" href="./manifest.json" />
+  <meta name="theme-color" content="#050811" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" id="apple-app-title" content="Today universe." />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <style>
+    :root {
+      --bg: #050811;
+      --panel: rgba(11, 17, 32, 0.88);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #f59e0b;
+      --track: #22c55e;
+      --danger: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 30% 25%, #0e172a 0%, #050811 72%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    .hud {
+      position: fixed;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .card {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .top-left {
+      top: 12px;
+      left: 12px;
+      width: 368px;
+      max-width: calc(100vw - 24px);
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .title-display-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .title-row h1 {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .title-row h1:hover {
+      color: var(--accent);
+    }
+
+    .edit-title-btn {
+      padding: 2px 6px;
+      font-size: 11px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.14);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--muted);
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+
+    .edit-title-btn:hover {
+      color: #f8fafc;
+      border-color: var(--accent);
+    }
+
+    .title-edit-group {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .title-edit-group.active {
+      display: flex;
+    }
+
+    .title-edit-group input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 3px 7px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(2, 6, 23, 0.92);
+      border-color: var(--accent);
+    }
+
+    .title-save-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.2);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #86efac;
+      white-space: nowrap;
+    }
+
+    .title-cancel-btn {
+      padding: 3px 7px;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .title-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .badge {
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+
+    .panel-collapse-btn {
+      display: none;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 8px;
+      color: #e0f2fe;
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      white-space: nowrap;
+    }
+
+    .top-left-body {
+      display: block;
+    }
+
+    .view-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 8px;
+      background: rgba(2, 6, 23, 0.65);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .view-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 8px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .view-tab.active {
+      background: rgba(56, 189, 248, 0.22);
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .sensor-drag-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .dome-cam-box {
+      display: none;
+      margin-bottom: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .dome-cam-box.visible {
+      display: block;
+    }
+
+    .dome-cam-title {
+      font-size: 11px;
+      color: #bae6fd;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .cam-mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .look-presets {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    .look-presets button {
+      padding: 5px 4px;
+      font-size: 11px;
+    }
+
+    .aim-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .custom-coords-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 7px 9px;
+      margin-bottom: 6px;
+    }
+
+    .custom-coords-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 0.72fr auto;
+      gap: 5px;
+      align-items: end;
+      margin-bottom: 6px;
+    }
+
+    .custom-coords-grid input[type="number"] {
+      width: 100%;
+      font: inherit;
+      color: var(--text);
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 7px;
+      padding: 5px 6px;
+      font-size: 11.5px;
+      outline: none;
+    }
+
+    .custom-coords-grid input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    .fav-save-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .fav-save-row input[type="text"] {
+      width: 100%;
+      padding: 5px 7px;
+      font-size: 11.5px;
+      background: rgba(2, 6, 23, 0.85);
+    }
+
+    .fav-save-btn {
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+      white-space: nowrap;
+    }
+
+    .fav-io-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .fav-io-btn {
+      padding: 4px 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .fav-import-btn {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.42);
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    .fav-export-btn {
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.42);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .fav-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .fav-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      background: rgba(2, 6, 23, 0.75);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fef3c7;
+      cursor: pointer;
+    }
+
+    .fav-chip:hover {
+      border-color: var(--accent-2);
+    }
+
+    .fav-chip .fav-del {
+      color: var(--muted);
+      font-weight: 700;
+      padding: 0 2px;
+      line-height: 1;
+    }
+
+    .fav-chip .fav-del:hover {
+      color: var(--danger);
+    }
+
+    .apply-coord-btn {
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #e0f2fe;
+      white-space: nowrap;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    input[type="date"],
+    input[type="text"],
+    select,
+    button {
+      font: inherit;
+      color: var(--text);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    input[type="date"]:focus,
+    input[type="text"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .status-line {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      line-height: 1.35;
+    }
+
+    .time-box {
+      border-top: 1px solid var(--panel-border);
+      padding-top: 8px;
+    }
+
+    .time-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .time-readout {
+      font-weight: 700;
+      color: var(--accent-2);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(148, 163, 184, 0.5);
+    }
+
+    button.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      color: #bae6fd;
+    }
+
+    button.sensor-active {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: rgba(34, 197, 94, 0.7);
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    button.drag-active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--accent);
+      color: #e0f2fe;
+      font-weight: 700;
+    }
+
+    button.look-target-btn {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    button.follow-toggle-btn.tracking {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: rgba(34, 197, 94, 0.65);
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    .top-right {
+      top: 12px;
+      right: 12px;
+      width: 404px;
+      max-width: calc(100vw - 24px);
+    }
+
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .search-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      background: rgba(2, 6, 23, 0.85);
+    }
+
+    .search-select-btn {
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #e0f2fe;
+      white-space: nowrap;
+    }
+
+    .search-clear-btn {
+      padding: 5px 7px;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .search-history-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 9px;
+      padding: 6px 8px;
+      margin-bottom: 8px;
+    }
+
+    .search-history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .history-clear-all {
+      padding: 1px 6px;
+      font-size: 10px;
+      color: #fda4af;
+      border-color: rgba(251, 113, 133, 0.35);
+      background: rgba(251, 113, 133, 0.1);
+    }
+
+    .history-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .history-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #bae6fd;
+      cursor: pointer;
+    }
+
+    .history-chip:hover {
+      border-color: var(--accent);
+    }
+
+    .history-chip .chip-x {
+      color: var(--muted);
+      font-weight: 700;
+      padding: 0 2px;
+      line-height: 1;
+    }
+
+    .history-chip .chip-x:hover {
+      color: var(--danger);
+    }
+
+    .section-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .body-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .body-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      cursor: pointer;
+    }
+
+    .body-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .body-pill.selected {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .bottom-right {
+      right: 12px;
+      bottom: 12px;
+      width: 404px;
+      max-width: calc(100vw - 24px);
+      max-height: 62vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .bottom-right-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .selected-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .selected-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .selected-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .selected-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .metric-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .metric-value {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .window-summary-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 8px;
+    }
+
+    .window-item-label {
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .window-item-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.3;
+    }
+
+    .window-item-sub {
+      font-size: 10.5px;
+      color: #bae6fd;
+      margin-top: 2px;
+    }
+
+    .window-item-sub.dim {
+      color: var(--muted);
+    }
+
+    .horizon-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .horizon-tag {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    .horizon-up {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .horizon-down {
+      background: rgba(251, 113, 133, 0.15);
+      color: #fda4af;
+      border: 1px solid rgba(251, 113, 133, 0.32);
+    }
+
+    .panel-btn-group {
+      display: flex;
+      gap: 5px;
+    }
+
+    .inline-look-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    .inline-follow-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .inline-follow-btn.tracking {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: rgba(34, 197, 94, 0.65);
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    .detail-subtabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 6px;
+      background: rgba(2, 6, 23, 0.6);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .subtab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .subtab-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .schedule-list,
+    .log-list {
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+    }
+
+    .schedule-item {
+      display: grid;
+      grid-template-columns: 52px 1fr 1fr auto;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .schedule-item:hover {
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .schedule-item.active-slot {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+    }
+
+    .slot-time {
+      font-weight: 700;
+      color: var(--accent-2);
+    }
+
+    .slot-vis-up {
+      color: #86efac;
+      font-size: 10.5px;
+    }
+
+    .slot-vis-down {
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+
+    .log-form-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .log-form-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .save-log-btn {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: #86efac;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .export-action-group {
+      display: inline-flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .export-btn {
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #bae6fd;
+      border-color: rgba(56, 189, 248, 0.38);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .import-btn {
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.42);
+      background: rgba(34, 197, 94, 0.14);
+    }
+
+    .clear-log-btn {
+      padding: 2px 6px;
+      font-size: 10px;
+      color: #fda4af;
+      border-color: rgba(251, 113, 133, 0.35);
+      background: rgba(251, 113, 133, 0.1);
+    }
+
+    .log-entry {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .log-entry:hover {
+      border-color: var(--accent);
+    }
+
+    .log-entry-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .log-entry-title {
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .log-entry-meta {
+      color: var(--accent);
+      font-size: 10.5px;
+      margin-bottom: 3px;
+    }
+
+    .log-entry-memo {
+      color: var(--text);
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .log-del-btn {
+      padding: 1px 6px;
+      font-size: 10px;
+      color: var(--muted);
+      background: transparent;
+      border-color: rgba(148, 163, 184, 0.22);
+    }
+
+    .log-del-btn:hover {
+      color: var(--danger);
+      border-color: rgba(251, 113, 133, 0.5);
+    }
+
+    #tooltip {
+      position: fixed;
+      z-index: 20;
+      pointer-events: none;
+      display: none;
+      background: rgba(9, 14, 26, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .hint {
+      position: fixed;
+      left: 12px;
+      bottom: 12px;
+      z-index: 10;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+      max-width: calc(100vw - 24px);
+    }
+
+    @media (max-width: 900px) {
+      .panel-collapse-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 30px;
+      }
+
+      .top-left {
+        width: calc(100vw - 24px);
+        max-height: 50vh;
+        overflow-y: auto;
+        padding: 10px 12px;
+      }
+
+      .top-left.collapsed {
+        max-height: none;
+        overflow-y: visible;
+      }
+
+      .top-left.collapsed .title-row {
+        margin-bottom: 0;
+      }
+
+      .top-left.collapsed .top-left-body {
+        display: none;
+      }
+
+      .top-left button,
+      .top-left select,
+      .top-left input[type="date"],
+      .top-left input[type="number"],
+      .top-left input[type="text"] {
+        min-height: 34px;
+      }
+
+      .top-left .edit-title-btn,
+      .top-left .title-save-btn,
+      .top-left .title-cancel-btn {
+        min-height: 28px;
+      }
+
+      .top-right {
+        display: none;
+      }
+
+      .bottom-right {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        width: auto;
+        max-height: 38vh;
+        padding: 10px 12px;
+      }
+
+      .bottom-right.collapsed {
+        max-height: none;
+        overflow: visible;
+      }
+
+      .bottom-right.collapsed .selected-header {
+        margin-bottom: 0;
+        padding-bottom: 0;
+        border-bottom: none;
+        align-items: center;
+      }
+
+      .bottom-right.collapsed .bottom-right-body {
+        display: none;
+      }
+
+      .bottom-right button,
+      .bottom-right input[type="text"] {
+        min-height: 34px;
+      }
+
+      .hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div class="hud top-left card" id="top-left-panel">
+    <div class="title-row">
+      <div class="title-display-group" id="title-display-group">
+        <h1 id="app-title-heading" title="클릭해서 앱 제목 수정">Today universe.</h1>
+        <button id="edit-title-btn" class="edit-title-btn" type="button" title="앱 제목 변경">✏️</button>
+      </div>
+      <div class="title-edit-group" id="title-edit-group">
+        <input type="text" id="app-title-input" maxlength="40" placeholder="원하는 앱 제목 입력" />
+        <button id="save-title-btn" class="title-save-btn" type="button">확인</button>
+        <button id="cancel-title-btn" class="title-cancel-btn" type="button">취소</button>
+      </div>
+      <div class="title-actions" id="title-actions">
+        <span class="badge" id="control-mode-badge">🖐 드래그 모드</span>
+        <button id="collapse-top-left-btn" class="panel-collapse-btn" type="button" aria-expanded="true" aria-controls="top-left-body">▲ 접기</button>
+      </div>
+    </div>
+
+    <div class="top-left-body" id="top-left-body">
+      <div class="view-switch" role="tablist" aria-label="보기 모드 전환">
+        <button id="tab-orbit" class="view-tab active" type="button" role="tab">태양계 궤도 뷰</button>
+        <button id="tab-dome" class="view-tab" type="button" role="tab">하늘 돔 (고도·방위각)</button>
+      </div>
+
+      <div class="sensor-drag-bar">
+        <button id="toggle-sensor-btn" type="button">🧭 센서 추적</button>
+        <button id="toggle-drag-btn" class="drag-active" type="button">🖐 드래그 회전</button>
+        <button id="gps-btn" type="button" title="현재 GPS 위치 가져오기">📍 GPS</button>
+      </div>
+
+      <div class="controls-grid">
+        <label>
+          관측 위치
+          <select id="location-select">
+            <optgroup label="기본 프리셋">
+              <option value="37.5665,126.9780,80" selected>서울 (37.57°N, 126.98°E)</option>
+              <option value="35.1796,129.0756,50">부산 (35.18°N, 129.08°E)</option>
+              <option value="33.4996,126.5312,40">제주 (33.50°N, 126.53°E)</option>
+              <option value="35.6762,139.6503,40">도쿄 (35.68°N, 139.65°E)</option>
+            </optgroup>
+            <optgroup id="fav-optgroup" label="⭐ 즐겨찾기 관측지"></optgroup>
+            <optgroup label="현재/직접 입력">
+              <option id="gps-option" value="37.5665,126.9780,50" disabled>GPS 현재 위치 (미수신)</option>
+              <option id="custom-option" value="37.5665,126.9780,80">직접 입력 (위도·경도)</option>
+            </optgroup>
+          </select>
+        </label>
+
+        <label>
+          관측 기준일
+          <input type="date" id="date-input" />
+        </label>
+      </div>
+
+      <div class="custom-coords-box">
+        <div class="custom-coords-grid">
+          <label>
+            위도 (°N/S)
+            <input type="number" id="custom-lat-input" step="0.0001" min="-90" max="90" value="37.5665" />
+          </label>
+          <label>
+            경도 (°E/W)
+            <input type="number" id="custom-lon-input" step="0.0001" min="-180" max="180" value="126.9780" />
+          </label>
+          <label>
+            표고 (m)
+            <input type="number" id="custom-elev-input" step="10" min="-500" max="9000" value="80" />
+          </label>
+          <button id="apply-coords-btn" class="apply-coord-btn" type="button">적용</button>
+        </div>
+        <div class="fav-save-row">
+          <input type="text" id="fav-name-input" placeholder="관측지 이름 (예: 응봉산 팔각정, 안반데기)" />
+          <button id="save-fav-btn" class="fav-save-btn" type="button">⭐ 즐겨찾기 저장</button>
+        </div>
+        <div class="fav-io-row">
+          <button id="import-fav-json-btn" class="fav-io-btn fav-import-btn" type="button">즐겨찾기 JSON 불러오기</button>
+          <button id="export-fav-json-btn" class="fav-io-btn fav-export-btn" type="button">즐겨찾기 JSON 저장</button>
+          <input type="file" id="import-fav-json-file" accept=".json,application/json" style="display:none;" />
+        </div>
+        <div class="fav-chips-wrap" id="fav-chips-wrap"></div>
+      </div>
+
+      <div class="status-line" id="sensor-status">관측지: 서울 (37.5665°N, 126.9780°E, 80m) · 드래그 회전 모드</div>
+
+      <div id="dome-cam-box" class="dome-cam-box">
+        <div class="dome-cam-title">하늘 돔 시점 &amp; 시선 추적</div>
+        <div class="cam-mode-row">
+          <button id="cam-overview-btn" class="active" type="button">돔 조감도</button>
+          <button id="cam-observer-btn" type="button">관측자 올려다보기</button>
+        </div>
+        <div class="look-presets" title="관측자 시선 방향 빠른 전환">
+          <button type="button" data-look-az="0" data-look-alt="35">북(35°)</button>
+          <button type="button" data-look-az="90" data-look-alt="35">동(35°)</button>
+          <button type="button" data-look-az="180" data-look-alt="35">남(35°)</button>
+          <button type="button" data-look-az="270" data-look-alt="35">서(35°)</button>
+          <button type="button" data-look-az="180" data-look-alt="85">천정</button>
+        </div>
+        <div class="aim-actions">
+          <button id="look-selected-dome-btn" class="look-target-btn" type="button">🎯 지금 시선 이동</button>
+          <button id="follow-toggle-dome-btn" class="follow-toggle-btn" type="button" aria-pressed="false">🔄 시선 자동 추적: OFF</button>
+        </div>
+      </div>
+
+      <div class="time-box">
+        <div class="time-header">
+          <span>관측 시각 (18:00 ~ 다음날 06:00)</span>
+          <span class="time-readout" id="time-readout">21:00</span>
+        </div>
+        <input type="range" id="time-slider" min="0" max="720" step="15" value="180" />
+        <div class="btn-row">
+          <button id="play-btn" type="button">▶ 시간 재생</button>
+          <button id="reset-view-btn" type="button">카메라 초기화</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud top-right card">
+    <div class="search-row">
+      <input type="text" id="body-search-input" placeholder="천체 검색 (예: 목성, 토성, Saturn, 달, 화성)" autocomplete="off" />
+      <button id="body-search-go-btn" class="search-select-btn" type="button">검색/선택</button>
+      <button id="body-search-clear-btn" class="search-clear-btn" type="button" title="검색 필터 초기화">초기화</button>
+    </div>
+
+    <div class="search-history-box">
+      <div class="search-history-header">
+        <span>🕒 최근 천체 검색 내역 (<span id="search-history-count">0</span>)</span>
+        <button id="clear-search-history-btn" class="history-clear-all" type="button">내역 지우기</button>
+      </div>
+      <div class="history-chips-wrap" id="search-history-chips"></div>
+    </div>
+
+    <div class="section-label">
+      <span id="body-list-caption">천체 클릭 시 시간대별 위치 마커 + 점선 궤적 표시</span>
+      <span>1시간 간격</span>
+    </div>
+    <div class="body-pills" id="body-pills"></div>
+  </div>
+
+  <div class="hud bottom-right card" id="detail-panel">
+    <div class="selected-header">
+      <div>
+        <div class="selected-name" id="sel-name">목성 (Jupiter)</div>
+        <div class="selected-sub" id="sel-sub">선택된 시각 기준 정밀 좌표</div>
+      </div>
+      <div class="selected-header-actions">
+        <span id="sel-color-dot" style="width:12px;height:12px;border-radius:50%;background:#f59e0b;display:inline-block;"></span>
+        <button id="collapse-bottom-right-btn" class="panel-collapse-btn" type="button" aria-expanded="true" aria-controls="bottom-right-body">▲ 접기</button>
+      </div>
+    </div>
+
+    <div class="bottom-right-body" id="bottom-right-body">
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">고도 (Altitude)</div>
+          <div class="metric-value" id="sel-alt">--°</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">방위각 (Azimuth)</div>
+          <div class="metric-value" id="sel-az">--°</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">거리 / 방향</div>
+          <div class="metric-value" id="sel-extra">--</div>
+        </div>
+      </div>
+
+      <div class="window-summary-card">
+        <div>
+          <div class="window-item-label">남중(최고 고도) 시각</div>
+          <div class="window-item-val" id="transit-time-val">--:-- KST</div>
+          <div class="window-item-sub" id="transit-detail-sub">최고 고도 --°</div>
+        </div>
+        <div>
+          <div class="window-item-label">고도 30° 이상 관측 구간</div>
+          <div class="window-item-val" id="alt30-range-val">계산 중...</div>
+          <div class="window-item-sub" id="alt30-duration-sub">지속 시간 --</div>
+        </div>
+      </div>
+
+      <div class="horizon-row">
+        <div id="sel-horizon-badge" class="horizon-tag horizon-up">지평선 위 관측 가능</div>
+        <div class="panel-btn-group">
+          <button id="look-selected-panel-btn" class="inline-look-btn" type="button">🎯 시선 이동</button>
+          <button id="follow-toggle-panel-btn" class="inline-follow-btn follow-toggle-btn" type="button" aria-pressed="false">🔄 추적 OFF</button>
+        </div>
+      </div>
+
+      <div class="detail-subtabs" role="tablist" aria-label="시간표 및 관측 기록 탭">
+        <button id="subtab-schedule" class="subtab-btn active" type="button" role="tab">시간대별 좌표</button>
+        <button id="subtab-logs" class="subtab-btn" type="button" role="tab">📝 관측 기록 (<span id="log-count-badge">0</span>)</button>
+      </div>
+
+      <div class="schedule-list" id="schedule-list"></div>
+
+      <div id="logs-pane" style="display:none; flex:1; flex-direction:column; min-height:0;">
+        <div class="log-form-row">
+          <input type="text" id="memo-input" placeholder="관측 메모 입력 (예: 시잉 양호, 2x 바로우 테스트)" />
+          <button id="save-log-btn" class="save-log-btn" type="button">기록 저장</button>
+        </div>
+        <div class="section-label">
+          <span>클릭 시 이동</span>
+          <div class="export-action-group">
+            <button id="import-json-btn" class="import-btn" type="button">JSON 불러오기</button>
+            <button id="export-json-btn" class="export-btn" type="button">JSON 저장</button>
+            <button id="export-csv-btn" class="export-btn" type="button">CSV 저장</button>
+            <button id="clear-logs-btn" class="clear-log-btn" type="button">전체 삭제</button>
+            <input type="file" id="import-json-file" accept=".json,application/json" style="display:none;" />
+          </div>
+        </div>
+        <div class="log-list" id="log-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint" id="hint-text">드래그 회전 모드 · 드래그/터치로 회전, 스크롤: 줌, 천체 클릭: 점선 궤적 확인</div>
+  <div id="tooltip"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+        "astronomy-engine": "https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import 'astronomy-engine';
+const { Body, Observer, MakeTime, HelioVector, GeoVector, Equator, Horizon } = window.Astronomy;
+
+    const DEFAULT_APP_TITLE = 'Today universe.';
+    const APP_TITLE_STORAGE_KEY = 'sky_tonight_custom_app_title_v1';
+
+    let currentAppTitle = DEFAULT_APP_TITLE;
+    try {
+      const savedTitle = localStorage.getItem(APP_TITLE_STORAGE_KEY);
+      if (savedTitle && savedTitle.trim()) {
+        currentAppTitle = savedTitle.trim();
+      }
+    } catch (e) {
+      console.warn('저장된 앱 제목 불러오기 실패:', e);
+    }
+
+    function getFilePrefix() {
+      return currentAppTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9가-힣]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'today_universe';
+    }
+
+    const appTitleHeading = document.getElementById('app-title-heading');
+    const titleDisplayGroup = document.getElementById('title-display-group');
+    const titleEditGroup = document.getElementById('title-edit-group');
+    const titleActions = document.getElementById('title-actions');
+    const editTitleBtn = document.getElementById('edit-title-btn');
+    const appTitleInput = document.getElementById('app-title-input');
+    const saveTitleBtn = document.getElementById('save-title-btn');
+    const cancelTitleBtn = document.getElementById('cancel-title-btn');
+    let dynamicManifestUrl = null;
+
+    function syncManifestTitle(titleStr) {
+      const manifestLink = document.getElementById('app-manifest-link');
+      if (!manifestLink) return;
+      try {
+        const manifestData = {
+          name: titleStr,
+          short_name: titleStr.slice(0, 20),
+          description: '태양계 궤도 및 고도·방위각 하늘 돔 뷰어, 즐겨찾기 관측지 JSON 백업/복원, 관측 기록 통합 웹앱',
+          start_url: window.location.href,
+          display: 'standalone',
+          orientation: 'any',
+          background_color: '#050811',
+          theme_color: '#050811',
+          lang: 'ko'
+        };
+        if (dynamicManifestUrl) {
+          URL.revokeObjectURL(dynamicManifestUrl);
+        }
+        const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
+        dynamicManifestUrl = URL.createObjectURL(blob);
+        manifestLink.href = dynamicManifestUrl;
+      } catch (e) {
+        console.warn('동적 매니페스트 갱신 실패:', e);
+      }
+    }
+
+    function applyAppTitle(newTitle, persist = true) {
+      const cleaned = String(newTitle || '').trim() || DEFAULT_APP_TITLE;
+      currentAppTitle = cleaned;
+      document.title = cleaned;
+      if (appTitleHeading) {
+        appTitleHeading.textContent = cleaned;
+      }
+      const appleTitleMeta = document.getElementById('apple-app-title');
+      if (appleTitleMeta) {
+        appleTitleMeta.setAttribute('content', cleaned);
+      }
+      syncManifestTitle(cleaned);
+
+      if (persist) {
+        try {
+          localStorage.setItem(APP_TITLE_STORAGE_KEY, cleaned);
+        } catch (e) {
+          console.warn('앱 제목 저장 실패:', e);
+        }
+      }
+    }
+
+    function openTitleEditor() {
+      appTitleInput.value = currentAppTitle;
+      titleDisplayGroup.style.display = 'none';
+      titleActions.style.display = 'none';
+      titleEditGroup.classList.add('active');
+      appTitleInput.focus();
+      appTitleInput.select();
+    }
+
+    function closeTitleEditor() {
+      titleEditGroup.classList.remove('active');
+      titleDisplayGroup.style.display = 'flex';
+      titleActions.style.display = 'flex';
+    }
+
+    function commitTitleEdit() {
+      applyAppTitle(appTitleInput.value, true);
+      closeTitleEditor();
+      updateObserverStatusText(`앱 제목 변경: "${currentAppTitle}"`);
+    }
+
+    appTitleHeading.addEventListener('click', openTitleEditor);
+    editTitleBtn.addEventListener('click', openTitleEditor);
+    saveTitleBtn.addEventListener('click', commitTitleEdit);
+    cancelTitleBtn.addEventListener('click', closeTitleEditor);
+    appTitleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitTitleEdit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeTitleEditor();
+      }
+    });
+
+    applyAppTitle(currentAppTitle, false);
+
+    const CELESTIAL_BODIES = [
+      { id: 'sun', name: '태양', en: 'Sun', keywords: ['태양', 'sun', '해'], astroBody: Body.Sun, color: '#facc15', radius: 0.62 },
+      { id: 'mercury', name: '수성', en: 'Mercury', keywords: ['수성', 'mercury'], astroBody: Body.Mercury, color: '#94a3b8', radius: 0.25 },
+      { id: 'venus', name: '금성', en: 'Venus', keywords: ['금성', 'venus', '샛별', '개밥바라기'], astroBody: Body.Venus, color: '#fde68a', radius: 0.34 },
+      { id: 'earth', name: '지구', en: 'Earth', keywords: ['지구', 'earth'], astroBody: Body.Earth, color: '#38bdf8', radius: 0.36 },
+      { id: 'moon', name: '달', en: 'Moon', keywords: ['달', 'moon', '월령'], astroBody: Body.Moon, color: '#f1f5f9', radius: 0.26 },
+      { id: 'mars', name: '화성', en: 'Mars', keywords: ['화성', 'mars'], astroBody: Body.Mars, color: '#f87171', radius: 0.31 },
+      { id: 'jupiter', name: '목성', en: 'Jupiter', keywords: ['목성', 'jupiter'], astroBody: Body.Jupiter, color: '#f59e0b', radius: 0.54 },
+      { id: 'saturn', name: '토성', en: 'Saturn', keywords: ['토성', 'saturn', '고리'], astroBody: Body.Saturn, color: '#fcd34d', radius: 0.46, hasRing: true }
+    ];
+
+    const LOG_STORAGE_KEY = 'sky_tonight_obs_logs_v1';
+    const FAV_STORAGE_KEY = 'sky_tonight_fav_sites_v1';
+    const SEARCH_HISTORY_KEY = 'sky_tonight_body_search_v1';
+    const START_HOUR = 18;
+    const WINDOW_MINUTES = 720;
+
+    const AU_TO_SCENE = 9.5;
+    const MOON_VISUAL_OFFSET = 1.65;
+    const DOME_RADIUS = 15.0;
+    const OBSERVER_EYE_POS = new THREE.Vector3(0, 0.4, 0);
+
+    let viewMode = 'orbit';
+    let domeCameraMode = 'overview';
+    let inputMode = 'drag';
+    let followSelectedTarget = false;
+    let selectedBodyId = 'jupiter';
+    let searchFilterText = '';
+    let currentMinutes = 180;
+    let isPlaying = false;
+    let observerLat = 37.5665;
+    let observerLon = 126.9780;
+    let observerElev = 80;
+    let observerLabel = '서울';
+    let activeAimInfo = null;
+    let desiredTargetVec = null;
+    let sensorDesiredTargetVec = null;
+    let sensorListenerAttached = false;
+
+    const topLeftPanel = document.getElementById('top-left-panel');
+    const collapseTopLeftBtn = document.getElementById('collapse-top-left-btn');
+    const bottomRightPanel = document.getElementById('detail-panel');
+    const collapseBottomRightBtn = document.getElementById('collapse-bottom-right-btn');
+    let isMobileTopCollapsed = window.innerWidth <= 900;
+    let isMobileBottomCollapsed = window.innerWidth <= 900;
+
+    function syncMobilePanelsCollapseUI() {
+      const isMobile = window.innerWidth <= 900;
+      if (!isMobile) {
+        topLeftPanel.classList.remove('collapsed');
+        collapseTopLeftBtn.setAttribute('aria-expanded', 'true');
+        collapseTopLeftBtn.textContent = '▲ 접기';
+
+        bottomRightPanel.classList.remove('collapsed');
+        collapseBottomRightBtn.setAttribute('aria-expanded', 'true');
+        collapseBottomRightBtn.textContent = '▲ 접기';
+        return;
+      }
+
+      topLeftPanel.classList.toggle('collapsed', isMobileTopCollapsed);
+      collapseTopLeftBtn.setAttribute('aria-expanded', String(!isMobileTopCollapsed));
+      collapseTopLeftBtn.textContent = isMobileTopCollapsed ? '▼ 펼치기' : '▲ 접기';
+
+      bottomRightPanel.classList.toggle('collapsed', isMobileBottomCollapsed);
+      collapseBottomRightBtn.setAttribute('aria-expanded', String(!isMobileBottomCollapsed));
+      collapseBottomRightBtn.textContent = isMobileBottomCollapsed ? '▼ 펼치기' : '▲ 접기';
+    }
+
+    collapseTopLeftBtn.addEventListener('click', () => {
+      isMobileTopCollapsed = !isMobileTopCollapsed;
+      syncMobilePanelsCollapseUI();
+    });
+
+    collapseBottomRightBtn.addEventListener('click', () => {
+      isMobileBottomCollapsed = !isMobileBottomCollapsed;
+      syncMobilePanelsCollapseUI();
+    });
+
+    const dateInput = document.getElementById('date-input');
+    const nowInit = new Date();
+    dateInput.value = nowInit.toISOString().slice(0, 10);
+
+    function loadSearchHistory() {
+      try {
+        const raw = localStorage.getItem(SEARCH_HISTORY_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveSearchHistory(list) {
+      try {
+        localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(list));
+      } catch (e) {
+        console.warn('검색 내역 저장 실패:', e);
+      }
+    }
+
+    let searchHistory = loadSearchHistory();
+
+    function recordSearchQuery(term, matchedBody = null) {
+      const cleaned = String(term || '').trim();
+      if (!cleaned) return;
+      const nextItem = {
+        query: cleaned,
+        bodyId: matchedBody ? matchedBody.id : null,
+        bodyName: matchedBody ? matchedBody.name : null
+      };
+      searchHistory = [
+        nextItem,
+        ...searchHistory.filter((item) => item.query.toLowerCase() !== cleaned.toLowerCase())
+      ].slice(0, 8);
+      saveSearchHistory(searchHistory);
+      renderSearchHistoryUI();
+    }
+
+    function renderSearchHistoryUI() {
+      const chipsWrap = document.getElementById('search-history-chips');
+      const countEl = document.getElementById('search-history-count');
+      countEl.textContent = String(searchHistory.length);
+      chipsWrap.innerHTML = '';
+
+      if (searchHistory.length === 0) {
+        chipsWrap.innerHTML = `<span style="font-size:10.5px; color:var(--muted);">아직 검색 내역이 없습니다.</span>`;
+        return;
+      }
+
+      searchHistory.forEach((item) => {
+        const chip = document.createElement('div');
+        chip.className = 'history-chip';
+        const labelText = item.bodyName && item.bodyName !== item.query
+          ? `${item.query} → ${item.bodyName}`
+          : item.query;
+        chip.innerHTML = `<span>${escapeHtml(labelText)}</span><span class="chip-x" title="내역 삭제">×</span>`;
+
+        chip.addEventListener('click', () => {
+          const searchInp = document.getElementById('body-search-input');
+          searchInp.value = item.query;
+          executeBodySearch(item.query, false);
+        });
+
+        chip.querySelector('.chip-x').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          searchHistory = searchHistory.filter((h) => h.query !== item.query);
+          saveSearchHistory(searchHistory);
+          renderSearchHistoryUI();
+        });
+
+        chipsWrap.appendChild(chip);
+      });
+    }
+
+    function findMatchingBodies(queryStr) {
+      const q = String(queryStr || '').trim().toLowerCase();
+      if (!q) return CELESTIAL_BODIES;
+      return CELESTIAL_BODIES.filter((b) =>
+        b.name.toLowerCase().includes(q) ||
+        b.en.toLowerCase().includes(q) ||
+        (Array.isArray(b.keywords) && b.keywords.some((kw) => kw.toLowerCase().includes(q)))
+      );
+    }
+
+    function executeBodySearch(rawQuery, shouldRecordHistory = true) {
+      const q = String(rawQuery || '').trim();
+      searchFilterText = q;
+      const matches = findMatchingBodies(q);
+      renderBodyPills();
+
+      if (!q) {
+        document.getElementById('body-list-caption').textContent = '천체 클릭 시 시간대별 위치 마커 + 점선 궤적 표시';
+        return;
+      }
+
+      if (matches.length === 0) {
+        document.getElementById('body-list-caption').textContent = `"${q}" 검색 결과 없음`;
+        sensorStatus.textContent = `"${q}"에 일치하는 천체가 없습니다.`;
+        if (shouldRecordHistory) recordSearchQuery(q, null);
+        return;
+      }
+
+      const topMatch = matches[0];
+      selectBody(topMatch.id);
+      document.getElementById('body-list-caption').textContent = `"${q}" 검색 결과 (${matches.length}개) · ${topMatch.name} 선택됨`;
+      if (shouldRecordHistory) {
+        recordSearchQuery(q, topMatch);
+      }
+    }
+
+    function loadObservationLogs() {
+      try {
+        const raw = localStorage.getItem(LOG_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveObservationLogs(logs) {
+      try {
+        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(logs));
+      } catch (e) {
+        console.warn('로컬 저장소 기록 저장 실패:', e);
+      }
+    }
+
+    function loadFavoriteSites() {
+      try {
+        const raw = localStorage.getItem(FAV_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveFavoriteSites(sites) {
+      try {
+        localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(sites));
+      } catch (e) {
+        console.warn('즐겨찾기 저장 실패:', e);
+      }
+    }
+
+    let observationLogs = loadObservationLogs();
+    let favoriteSites = loadFavoriteSites();
+
+    function triggerFileDownload(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportFavoriteSitesAsJson() {
+      if (favoriteSites.length === 0) {
+        sensorStatus.textContent = '내보낼 즐겨찾기 관측지가 없습니다.';
+        return;
+      }
+      const stamp = dateInput.value || nowInit.toISOString().slice(0, 10);
+      const payload = JSON.stringify(favoriteSites, null, 2);
+      triggerFileDownload(payload, `${getFilePrefix()}_fav_sites_${stamp}.json`, 'application/json;charset=utf-8');
+      updateObserverStatusText(`즐겨찾기 ${favoriteSites.length}곳 JSON 저장 완료`);
+    }
+
+    function importFavoriteSitesFromJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const text = String(ev.target?.result || '');
+          const parsed = JSON.parse(text);
+          if (!Array.isArray(parsed)) {
+            sensorStatus.textContent = '즐겨찾기 배열 형식의 JSON 파일만 불러올 수 있습니다.';
+            return;
+          }
+
+          const validSites = parsed
+            .filter((item) => item && typeof item === 'object' && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)))
+            .map((item) => {
+              const lat = Math.max(-90, Math.min(90, Number(Number(item.lat).toFixed(4))));
+              const lon = Math.max(-180, Math.min(180, Number(Number(item.lon).toFixed(4))));
+              const elev = Math.round(Number(item.elev || 0));
+              const name = String(item.name || '').trim() || `관측지 (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
+              return {
+                id: typeof item.id === 'string' && item.id
+                  ? item.id
+                  : `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                name,
+                lat,
+                lon,
+                elev
+              };
+            });
+
+          if (validSites.length === 0) {
+            sensorStatus.textContent = 'JSON 파일에서 가져올 수 있는 유효한 즐겨찾기 관측지가 없습니다.';
+            return;
+          }
+
+          const existingIds = new Set(favoriteSites.map((s) => s.id));
+          const existingCoordKeys = new Set(
+            favoriteSites.map((s) => `${s.name}|${s.lat.toFixed(4)}|${s.lon.toFixed(4)}`)
+          );
+
+          let addedCount = 0;
+          const merged = [...favoriteSites];
+
+          validSites.forEach((site) => {
+            const coordKey = `${site.name}|${site.lat.toFixed(4)}|${site.lon.toFixed(4)}`;
+            if (!existingIds.has(site.id) && !existingCoordKeys.has(coordKey)) {
+              existingIds.add(site.id);
+              existingCoordKeys.add(coordKey);
+              merged.push(site);
+              addedCount += 1;
+            }
+          });
+
+          favoriteSites = merged;
+          saveFavoriteSites(favoriteSites);
+          renderFavoriteSitesUI();
+          updateObserverStatusText(`즐겨찾기 JSON 불러오기 완료 (+${addedCount}곳 추가, 총 ${favoriteSites.length}곳)`);
+        } catch (err) {
+          sensorStatus.textContent = '즐겨찾기 JSON 파일을 읽는 중 오류가 발생했습니다.';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function escapeCsvCell(val) {
+      const str = val === null || val === undefined ? '' : String(val);
+      return `"${str.replaceAll('"', '""')}"`;
+    }
+
+    function exportLogsAsJson() {
+      if (observationLogs.length === 0) {
+        sensorStatus.textContent = '내보낼 저장된 관측 기록이 없습니다.';
+        return;
+      }
+      const stamp = dateInput.value || nowInit.toISOString().slice(0, 10);
+      const payload = JSON.stringify(observationLogs, null, 2);
+      triggerFileDownload(payload, `${getFilePrefix()}_logs_${stamp}.json`, 'application/json;charset=utf-8');
+      updateObserverStatusText(`JSON ${observationLogs.length}건 다운로드 완료`);
+    }
+
+    function exportLogsAsCsv() {
+      if (observationLogs.length === 0) {
+        sensorStatus.textContent = '내보낼 저장된 관측 기록이 없습니다.';
+        return;
+      }
+      const headers = [
+        'date',
+        'time_kst',
+        'body_name',
+        'body_en',
+        'altitude_deg',
+        'azimuth_deg',
+        'direction',
+        'location_label',
+        'lat',
+        'lon',
+        'elev_m',
+        'memo',
+        'saved_at'
+      ];
+      const rows = observationLogs.map((item) => [
+        escapeCsvCell(item.date),
+        escapeCsvCell(item.timeLabel),
+        escapeCsvCell(item.bodyName),
+        escapeCsvCell(item.bodyEn),
+        escapeCsvCell(item.altitude),
+        escapeCsvCell(item.azimuth),
+        escapeCsvCell(item.direction),
+        escapeCsvCell(item.locationLabel),
+        escapeCsvCell(item.lat),
+        escapeCsvCell(item.lon),
+        escapeCsvCell(item.elev),
+        escapeCsvCell(item.memo),
+        escapeCsvCell(item.savedAt)
+      ].join(','));
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const stamp = dateInput.value || nowInit.toISOString().slice(0, 10);
+      triggerFileDownload(csvContent, `${getFilePrefix()}_logs_${stamp}.csv`, 'text/csv;charset=utf-8');
+      updateObserverStatusText(`CSV ${observationLogs.length}건 다운로드 완료`);
+    }
+
+    function importLogsFromJsonFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const text = String(ev.target?.result || '');
+          const parsed = JSON.parse(text);
+          if (!Array.isArray(parsed)) {
+            sensorStatus.textContent = '관측 기록 배열 형식의 JSON 파일만 불러올 수 있습니다.';
+            return;
+          }
+
+          const validEntries = parsed
+            .filter((item) => item && typeof item === 'object' && item.bodyName && item.date)
+            .map((item) => ({
+              id: typeof item.id === 'string' && item.id
+                ? item.id
+                : `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              date: String(item.date),
+              minutes: typeof item.minutes === 'number' ? item.minutes : 180,
+              timeLabel: String(item.timeLabel || '21:00'),
+              bodyId: String(item.bodyId || 'jupiter'),
+              bodyName: String(item.bodyName),
+              bodyEn: String(item.bodyEn || ''),
+              altitude: typeof item.altitude === 'number' ? item.altitude : Number(item.altitude || 0),
+              azimuth: typeof item.azimuth === 'number' ? item.azimuth : Number(item.azimuth || 0),
+              direction: String(item.direction || '--'),
+              lat: typeof item.lat === 'number' ? item.lat : Number(item.lat || observerLat),
+              lon: typeof item.lon === 'number' ? item.lon : Number(item.lon || observerLon),
+              elev: typeof item.elev === 'number' ? item.elev : Number(item.elev || 0),
+              locationLabel: String(item.locationLabel || '불러온 좌표'),
+              memo: typeof item.memo === 'string' ? item.memo : '',
+              savedAt: typeof item.savedAt === 'string' ? item.savedAt : new Date().toISOString()
+            }));
+
+          if (validEntries.length === 0) {
+            sensorStatus.textContent = 'JSON 파일에서 가져올 수 있는 유효한 관측 기록이 없습니다.';
+            return;
+          }
+
+          const existingIds = new Set(observationLogs.map((x) => x.id));
+          let addedCount = 0;
+          const merged = [...observationLogs];
+
+          validEntries.forEach((entry) => {
+            if (!existingIds.has(entry.id)) {
+              existingIds.add(entry.id);
+              merged.push(entry);
+              addedCount += 1;
+            }
+          });
+
+          observationLogs = merged;
+          saveObservationLogs(observationLogs);
+          renderLogsList();
+          updateObserverStatusText(`JSON 불러오기 완료 (+${addedCount}건 추가, 총 ${observationLogs.length}건)`);
+        } catch (err) {
+          sensorStatus.textContent = 'JSON 파일을 읽는 중 오류가 발생했습니다. 형식을 확인해주세요.';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function getDateAtMinutes(mins) {
+      const [y, m, d] = (dateInput.value || nowInit.toISOString().slice(0, 10)).split('-').map(Number);
+      const kstAsUtcMs = Date.UTC(y, m - 1, d, START_HOUR, mins, 0);
+      return new Date(kstAsUtcMs - 9 * 3600 * 1000);
+    }
+
+    function formatKstLabel(dateObj) {
+      const kstDate = new Date(dateObj.getTime() + 9 * 3600 * 1000);
+      const hh = String(kstDate.getUTCHours()).padStart(2, '0');
+      const mm = String(kstDate.getUTCMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function azimuthToCardinal(az) {
+      const dirs = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+      const norm = ((az % 360) + 360) % 360;
+      return dirs[Math.round(norm / 45) % 8];
+    }
+
+    function altAzToDomeVector(altDeg, azDeg, radius = DOME_RADIUS) {
+      const clampedAlt = Math.max(-45, Math.min(90, altDeg));
+      const azRad = THREE.MathUtils.degToRad(azDeg);
+      const isAbove = clampedAlt >= 0;
+      const altRad = THREE.MathUtils.degToRad(Math.abs(clampedAlt));
+
+      const horizFactor = Math.cos(altRad);
+      const rHoriz = radius * horizFactor;
+      const y = radius * Math.sin(altRad) * (isAbove ? 1 : -0.55);
+
+      const x = rHoriz * Math.sin(azRad);
+      const z = -rHoriz * Math.cos(azRad);
+      return new THREE.Vector3(x, y, z);
+    }
+
+    function evaluateBodyAtMinute(body, mins) {
+      const utcDate = getDateAtMinutes(mins);
+      const astroTime = MakeTime(utcDate);
+      const observer = new Observer(observerLat, observerLon, observerElev);
+
+      let orbitPos;
+      let distAu = 0;
+
+      if (body.id === 'sun') {
+        orbitPos = new THREE.Vector3(0, 0, 0);
+        const geoSun = GeoVector(Body.Sun, astroTime, true);
+        distAu = Math.hypot(geoSun.x, geoSun.y, geoSun.z);
+      } else if (body.id === 'moon') {
+        const earthHelio = HelioVector(Body.Earth, astroTime);
+        const moonGeo = GeoVector(Body.Moon, astroTime, true);
+        const moonLen = Math.hypot(moonGeo.x, moonGeo.y, moonGeo.z) || 1;
+        distAu = moonLen;
+
+        const earthScene = new THREE.Vector3(
+          earthHelio.x * AU_TO_SCENE,
+          earthHelio.z * AU_TO_SCENE,
+          -earthHelio.y * AU_TO_SCENE
+        );
+        orbitPos = earthScene.clone().add(
+          new THREE.Vector3(
+            (moonGeo.x / moonLen) * MOON_VISUAL_OFFSET,
+            (moonGeo.z / moonLen) * MOON_VISUAL_OFFSET,
+            -(moonGeo.y / moonLen) * MOON_VISUAL_OFFSET
+          )
+        );
+      } else {
+        const helio = HelioVector(body.astroBody, astroTime);
+        distAu = Math.hypot(helio.x, helio.y, helio.z);
+        orbitPos = new THREE.Vector3(
+          helio.x * AU_TO_SCENE,
+          helio.z * AU_TO_SCENE,
+          -helio.y * AU_TO_SCENE
+        );
+      }
+
+      const equ = Equator(body.astroBody, astroTime, observer, true, true);
+      const hor = Horizon(astroTime, observer, equ.ra, equ.dec, 'normal');
+
+      const altitude = Number(hor.altitude.toFixed(1));
+      const azimuth = Number((((hor.azimuth % 360) + 360) % 360).toFixed(1));
+      const domePos = altAzToDomeVector(altitude, azimuth);
+
+      return {
+        position: viewMode === 'dome' ? domePos : orbitPos,
+        orbitPosition: orbitPos,
+        domePosition: domePos,
+        altitude,
+        azimuth,
+        distanceAu: Number(distAu.toFixed(body.id === 'moon' ? 4 : 2)),
+        direction: azimuthToCardinal(azimuth),
+        isAboveHorizon: altitude >= 0,
+        timeLabel: formatKstLabel(utcDate),
+        minutes: mins
+      };
+    }
+
+    function computeObservingSummary(body) {
+      const step = 10;
+      let peakSample = null;
+      let startAbove30 = null;
+      let endAbove30 = null;
+      let activeMinutesAbove30 = 0;
+
+      for (let m = 0; m <= WINDOW_MINUTES; m += step) {
+        const info = evaluateBodyAtMinute(body, m);
+
+        if (!peakSample || info.altitude > peakSample.altitude) {
+          peakSample = info;
+        }
+
+        if (info.altitude >= 30) {
+          if (startAbove30 === null) startAbove30 = info;
+          endAbove30 = info;
+          activeMinutesAbove30 += step;
+        }
+      }
+
+      let alt30RangeText = '30° 미도달';
+      let alt30DurationText = '관측창 내 30° 미만';
+      let is30Dim = true;
+
+      if (startAbove30 && endAbove30) {
+        const startLabel = startAbove30.timeLabel;
+        const endLabel = endAbove30.timeLabel;
+        alt30RangeText = startLabel === endLabel ? `${startLabel} 부근` : `${startLabel} ~ ${endLabel}`;
+        const hrs = Math.floor(activeMinutesAbove30 / 60);
+        const mins = activeMinutesAbove30 % 60;
+        alt30DurationText = hrs > 0
+          ? `약 ${hrs}시간 ${mins > 0 ? `${mins}분` : ''} 확보`
+          : `약 ${mins}분 확보`;
+        is30Dim = false;
+      }
+
+      return {
+        transitLabel: peakSample ? `${peakSample.timeLabel} KST` : '--:--',
+        maxAltitude: peakSample ? peakSample.altitude : 0,
+        transitAzimuth: peakSample ? peakSample.azimuth : 0,
+        transitDirection: peakSample ? peakSample.direction : '--',
+        alt30RangeText,
+        alt30DurationText,
+        is30Dim
+      };
+    }
+
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x050811, 0.0045);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.05, 350);
+    camera.position.set(0, 18, 28);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 0.1;
+    controls.maxDistance = 95;
+
+    scene.add(new THREE.AmbientLight(0x94a3b8, 0.95));
+    const sunLight = new THREE.PointLight(0xfffbeb, 2.8, 160);
+    sunLight.position.set(0, 0, 0);
+    scene.add(sunLight);
+
+    const starCount = 2400;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 65 + Math.random() * 95;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = r * Math.cos(phi);
+      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.35, transparent: true, opacity: 0.85 })));
+
+    const orbitViewGroup = new THREE.Group();
+    scene.add(orbitViewGroup);
+
+    const orbitGrid = new THREE.PolarGridHelper(24, 12, 4, 64, 0x1e293b, 0x0f172a);
+    orbitGrid.position.y = -2.5;
+    orbitViewGroup.add(orbitGrid);
+
+    const backgroundOrbitsGroup = new THREE.Group();
+    orbitViewGroup.add(backgroundOrbitsGroup);
+
+    function rebuildBackgroundOrbits() {
+      while (backgroundOrbitsGroup.children.length > 0) {
+        const child = backgroundOrbitsGroup.children[0];
+        backgroundOrbitsGroup.remove(child);
+        child.geometry.dispose();
+        child.material.dispose();
+      }
+
+      const baseDate = getDateAtMinutes(currentMinutes);
+      CELESTIAL_BODIES.forEach((body) => {
+        if (body.id === 'sun' || body.id === 'moon') return;
+        const pts = [];
+        const samples = 72;
+        for (let i = 0; i <= samples; i++) {
+          const offsetHours = (i / samples) * 24 * (body.id === 'mercury' ? 8 : body.id === 'jupiter' ? 35 : 20);
+          const t = MakeTime(new Date(baseDate.getTime() + offsetHours * 3600 * 1000));
+          const helio = HelioVector(body.astroBody, t);
+          pts.push(new THREE.Vector3(helio.x * AU_TO_SCENE, helio.z * AU_TO_SCENE, -helio.y * AU_TO_SCENE));
+        }
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.35 });
+        backgroundOrbitsGroup.add(new THREE.Line(geo, mat));
+      });
+    }
+
+    const skyDomeGroup = new THREE.Group();
+    skyDomeGroup.visible = false;
+    scene.add(skyDomeGroup);
+
+    let observerMarkerGroup = null;
+
+    function buildSkyDomeHelpers() {
+      const domeGeo = new THREE.SphereGeometry(DOME_RADIUS, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2);
+      const domeWireMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.14
+      });
+      skyDomeGroup.add(new THREE.Mesh(domeGeo, domeWireMat));
+
+      [0, 30, 60].forEach((altDeg, idx) => {
+        const r = DOME_RADIUS * Math.cos(THREE.MathUtils.degToRad(altDeg));
+        const y = DOME_RADIUS * Math.sin(THREE.MathUtils.degToRad(altDeg));
+        const ringGeo = new THREE.RingGeometry(r - 0.03, r + 0.03, 72);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: idx === 0 ? 0x38bdf8 : 0x64748b,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: idx === 0 ? 0.55 : 0.25
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.y = y;
+        skyDomeGroup.add(ring);
+      });
+
+      const directions = [
+        { az: 0, color: 0xf87171 },
+        { az: 90, color: 0x38bdf8 },
+        { az: 180, color: 0xfbbf24 },
+        { az: 270, color: 0xa78bfa }
+      ];
+
+      directions.forEach((d) => {
+        const edgePt = altAzToDomeVector(0, d.az);
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), edgePt]);
+        const lineMat = new THREE.LineBasicMaterial({ color: d.color, transparent: true, opacity: 0.45 });
+        skyDomeGroup.add(new THREE.Line(lineGeo, lineMat));
+
+        const tipGeo = new THREE.SphereGeometry(0.28, 16, 16);
+        const tipMat = new THREE.MeshBasicMaterial({ color: d.color });
+        const tip = new THREE.Mesh(tipGeo, tipMat);
+        tip.position.copy(edgePt);
+        skyDomeGroup.add(tip);
+      });
+
+      observerMarkerGroup = new THREE.Group();
+      const baseGeo = new THREE.CylinderGeometry(0.32, 0.45, 0.2, 20);
+      const baseMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+      baseMesh.position.y = 0.1;
+      observerMarkerGroup.add(baseMesh);
+
+      const headGeo = new THREE.SphereGeometry(0.22, 16, 16);
+      const headMat = new THREE.MeshBasicMaterial({ color: 0x86efac });
+      const headMesh = new THREE.Mesh(headGeo, headMat);
+      headMesh.position.y = 0.45;
+      observerMarkerGroup.add(headMesh);
+
+      skyDomeGroup.add(observerMarkerGroup);
+    }
+    buildSkyDomeHelpers();
+
+    const bodyMeshes = new Map();
+    const pickableMeshes = [];
+
+    CELESTIAL_BODIES.forEach((body) => {
+      const group = new THREE.Group();
+      const geo = new THREE.SphereGeometry(body.radius, 32, 32);
+      const mat = new THREE.MeshStandardMaterial({
+        color: body.color,
+        emissive: body.color,
+        emissiveIntensity: body.id === 'sun' ? 0.9 : 0.22,
+        roughness: 0.45,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 1.0
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.userData = { bodyId: body.id };
+      group.add(mesh);
+      pickableMeshes.push(mesh);
+
+      if (body.hasRing) {
+        const ringGeo = new THREE.RingGeometry(body.radius * 1.35, body.radius * 2.15, 48);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xfde68a,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.65
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2.4;
+        group.add(ring);
+      }
+
+      scene.add(group);
+      bodyMeshes.set(body.id, { group, mesh, mat });
+    });
+
+    const trajectoryGroup = new THREE.Group();
+    scene.add(trajectoryGroup);
+
+    let dashedLineObj = null;
+    let markerMeshes = [];
+
+    function rebuildTrajectoryForSelectedBody() {
+      if (dashedLineObj) {
+        trajectoryGroup.remove(dashedLineObj);
+        dashedLineObj.geometry.dispose();
+        dashedLineObj.material.dispose();
+        dashedLineObj = null;
+      }
+      markerMeshes.forEach((m) => {
+        trajectoryGroup.remove(m);
+        m.geometry.dispose();
+        m.material.dispose();
+      });
+      markerMeshes = [];
+
+      const body = CELESTIAL_BODIES.find((b) => b.id === selectedBodyId);
+      if (!body) return;
+
+      const hourlyPoints = [];
+      for (let m = 0; m <= WINDOW_MINUTES; m += 60) {
+        hourlyPoints.push(evaluateBodyAtMinute(body, m));
+      }
+
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(hourlyPoints.map((p) => p.position));
+      const lineMat = new THREE.LineDashedMaterial({
+        color: new THREE.Color(body.color),
+        dashSize: 0.5,
+        gapSize: 0.3,
+        transparent: true,
+        opacity: 0.95
+      });
+      dashedLineObj = new THREE.Line(lineGeo, lineMat);
+      dashedLineObj.computeLineDistances();
+      trajectoryGroup.add(dashedLineObj);
+
+      hourlyPoints.forEach((pt) => {
+        const isCurrentHour = Math.abs(pt.minutes - currentMinutes) < 30;
+        const markerGeo = new THREE.SphereGeometry(isCurrentHour ? 0.22 : 0.14, 16, 16);
+        const markerMat = new THREE.MeshBasicMaterial({
+          color: isCurrentHour ? 0x38bdf8 : new THREE.Color(body.color),
+          transparent: true,
+          opacity: viewMode === 'dome' && !pt.isAboveHorizon ? 0.4 : 0.95
+        });
+        const marker = new THREE.Mesh(markerGeo, markerMat);
+        marker.position.copy(pt.position);
+        marker.userData = { markerInfo: pt, bodyName: body.name };
+        trajectoryGroup.add(marker);
+        markerMeshes.push(marker);
+      });
+    }
+
+    const sensorBtn = document.getElementById('toggle-sensor-btn');
+    const dragBtn = document.getElementById('toggle-drag-btn');
+    const gpsBtn = document.getElementById('gps-btn');
+    const sensorStatus = document.getElementById('sensor-status');
+    const modeBadge = document.getElementById('control-mode-badge');
+    const followDomeBtn = document.getElementById('follow-toggle-dome-btn');
+    const followPanelBtn = document.getElementById('follow-toggle-panel-btn');
+    const tabOrbit = document.getElementById('tab-orbit');
+    const tabDome = document.getElementById('tab-dome');
+    const domeCamBox = document.getElementById('dome-cam-box');
+    const camOverviewBtn = document.getElementById('cam-overview-btn');
+    const camObserverBtn = document.getElementById('cam-observer-btn');
+    const hintText = document.getElementById('hint-text');
+
+    const latInput = document.getElementById('custom-lat-input');
+    const lonInput = document.getElementById('custom-lon-input');
+    const elevInput = document.getElementById('custom-elev-input');
+    const applyCoordsBtn = document.getElementById('apply-coords-btn');
+    const favNameInput = document.getElementById('fav-name-input');
+    const saveFavBtn = document.getElementById('save-fav-btn');
+    const importFavJsonBtn = document.getElementById('import-fav-json-btn');
+    const exportFavJsonBtn = document.getElementById('export-fav-json-btn');
+    const importFavJsonFile = document.getElementById('import-fav-json-file');
+    const favOptgroup = document.getElementById('fav-optgroup');
+    const favChipsWrap = document.getElementById('fav-chips-wrap');
+    const gpsOption = document.getElementById('gps-option');
+    const customOption = document.getElementById('custom-option');
+    const locationSelect = document.getElementById('location-select');
+
+    importFavJsonBtn.addEventListener('click', () => importFavJsonFile.click());
+    importFavJsonFile.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) importFavoriteSitesFromJsonFile(file);
+      e.target.value = '';
+    });
+    exportFavJsonBtn.addEventListener('click', exportFavoriteSitesAsJson);
+
+    function updateObserverStatusText(prefixNote = '') {
+      const modeText = inputMode === 'sensor' ? '센서 추적 모드' : '드래그 회전 모드';
+      const base = `${observerLabel} (${observerLat.toFixed(4)}°, ${observerLon.toFixed(4)}°, ${observerElev}m) · ${modeText}`;
+      sensorStatus.textContent = prefixNote ? `${prefixNote} (${base})` : base;
+    }
+
+    function selectSiteValues(lat, lon, elev, label, selectValue = null) {
+      observerLat = Number(lat.toFixed(4));
+      observerLon = Number(lon.toFixed(4));
+      observerElev = Math.round(elev || 0);
+      observerLabel = label;
+
+      latInput.value = String(observerLat);
+      lonInput.value = String(observerLon);
+      elevInput.value = String(observerElev);
+
+      if (selectValue) {
+        locationSelect.value = selectValue;
+      }
+
+      updateObserverStatusText();
+      syncSceneToTime();
+    }
+
+    function renderFavoriteSitesUI(activeSelectVal = null) {
+      favOptgroup.innerHTML = '';
+      favChipsWrap.innerHTML = '';
+
+      if (favoriteSites.length === 0) {
+        const emptyOpt = document.createElement('option');
+        emptyOpt.disabled = true;
+        emptyOpt.textContent = '(저장된 즐겨찾기 없음)';
+        favOptgroup.appendChild(emptyOpt);
+        return;
+      }
+
+      favoriteSites.forEach((site) => {
+        const val = `fav:${site.id}`;
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = `⭐ ${site.name} (${site.lat.toFixed(2)}°, ${site.lon.toFixed(2)}°)`;
+        favOptgroup.appendChild(opt);
+
+        const chip = document.createElement('div');
+        chip.className = 'fav-chip';
+        chip.title = `${site.name} (${site.lat.toFixed(4)}°, ${site.lon.toFixed(4)}°, ${site.elev}m)`;
+        chip.innerHTML = `<span>⭐ ${escapeHtml(site.name)}</span><span class="fav-del" title="즐겨찾기 삭제">×</span>`;
+
+        chip.addEventListener('click', () => {
+          selectSiteValues(site.lat, site.lon, site.elev, site.name, val);
+          updateObserverStatusText('즐겨찾기 선택');
+        });
+
+        chip.querySelector('.fav-del').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          favoriteSites = favoriteSites.filter((item) => item.id !== site.id);
+          saveFavoriteSites(favoriteSites);
+          renderFavoriteSitesUI();
+        });
+
+        favChipsWrap.appendChild(chip);
+      });
+
+      if (activeSelectVal) {
+        locationSelect.value = activeSelectVal;
+      }
+    }
+
+    function handleSaveFavoriteSite() {
+      const lat = Number(latInput.value);
+      const lon = Number(lonInput.value);
+      const elev = Number(elevInput.value || 0);
+
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        sensorStatus.textContent = '위도는 -90° ~ 90° 사이의 숫자로 입력해주세요.';
+        return;
+      }
+      if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
+        sensorStatus.textContent = '경도는 -180° ~ 180° 사이의 숫자로 입력해주세요.';
+        return;
+      }
+      if (!Number.isFinite(elev) || elev < -500 || elev > 9000) {
+        sensorStatus.textContent = '표고는 -500m ~ 9000m 사이의 숫자로 입력해주세요.';
+        return;
+      }
+
+      const rawName = favNameInput.value.trim();
+      const siteName = rawName || `관측지 (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
+
+      const newSite = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: siteName,
+        lat: Number(lat.toFixed(4)),
+        lon: Number(lon.toFixed(4)),
+        elev: Math.round(elev)
+      };
+
+      favoriteSites = [newSite, ...favoriteSites];
+      saveFavoriteSites(favoriteSites);
+      favNameInput.value = '';
+
+      const selectVal = `fav:${newSite.id}`;
+      renderFavoriteSitesUI(selectVal);
+      selectSiteValues(newSite.lat, newSite.lon, newSite.elev, newSite.name, selectVal);
+      updateObserverStatusText('즐겨찾기 저장됨');
+    }
+
+    saveFavBtn.addEventListener('click', handleSaveFavoriteSite);
+    favNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleSaveFavoriteSite();
+    });
+
+    function applyCustomCoordinates() {
+      const lat = Number(latInput.value);
+      const lon = Number(lonInput.value);
+      const elev = Number(elevInput.value || 0);
+
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        sensorStatus.textContent = '위도는 -90° ~ 90° 사이의 숫자로 입력해주세요.';
+        return;
+      }
+      if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
+        sensorStatus.textContent = '경도는 -180° ~ 180° 사이의 숫자로 입력해주세요.';
+        return;
+      }
+      if (!Number.isFinite(elev) || elev < -500 || elev > 9000) {
+        sensorStatus.textContent = '표고는 -500m ~ 9000m 사이의 숫자로 입력해주세요.';
+        return;
+      }
+
+      observerLat = Number(lat.toFixed(4));
+      observerLon = Number(lon.toFixed(4));
+      observerElev = Math.round(elev);
+      observerLabel = '직접 입력 좌표';
+
+      customOption.value = `${observerLat},${observerLon},${observerElev}`;
+      customOption.textContent = `직접 입력 (${observerLat.toFixed(2)}°, ${observerLon.toFixed(2)}°)`;
+      locationSelect.value = customOption.value;
+
+      updateObserverStatusText('좌표 반영됨');
+      syncSceneToTime();
+    }
+
+    applyCoordsBtn.addEventListener('click', applyCustomCoordinates);
+    [latInput, lonInput, elevInput].forEach((inp) => {
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') applyCustomCoordinates();
+      });
+    });
+
+    function syncInputModeUI() {
+      const isSensor = inputMode === 'sensor';
+      sensorBtn.classList.toggle('sensor-active', isSensor);
+      dragBtn.classList.toggle('drag-active', !isSensor);
+      modeBadge.textContent = isSensor ? '🧭 센서 추적 모드' : '🖐 드래그 모드';
+
+      if (isSensor) {
+        controls.enableRotate = false;
+        controls.enableZoom = false;
+        controls.enablePan = false;
+      } else {
+        controls.enableRotate = true;
+        controls.enableZoom = true;
+        controls.enablePan = viewMode === 'orbit' || domeCameraMode === 'overview';
+        sensorDesiredTargetVec = null;
+      }
+      updateObserverStatusText();
+      updateHintAndVisibility();
+    }
+
+    function syncFollowButtons() {
+      followDomeBtn.classList.toggle('tracking', followSelectedTarget);
+      followDomeBtn.setAttribute('aria-pressed', String(followSelectedTarget));
+      followDomeBtn.textContent = followSelectedTarget ? '🔄 시선 자동 추적: ON' : '🔄 시선 자동 추적: OFF';
+
+      followPanelBtn.classList.toggle('tracking', followSelectedTarget);
+      followPanelBtn.setAttribute('aria-pressed', String(followSelectedTarget));
+      followPanelBtn.textContent = followSelectedTarget ? '🔄 추적 ON' : '🔄 추적 OFF';
+    }
+
+    function applyCameraPreset(lookAlt = 35, lookAz = 180, snapImmediately = true) {
+      if (viewMode === 'orbit') {
+        activeAimInfo = null;
+        desiredTargetVec = null;
+        controls.enablePan = inputMode === 'drag';
+        camera.fov = 48;
+        camera.updateProjectionMatrix();
+        camera.position.set(0, 18, 28);
+        controls.target.set(0, 0, 0);
+        controls.update();
+        return;
+      }
+
+      if (domeCameraMode === 'observer') {
+        controls.enablePan = false;
+        camera.fov = 62;
+        camera.updateProjectionMatrix();
+        camera.position.copy(OBSERVER_EYE_POS);
+        const lookTarget = altAzToDomeVector(lookAlt, lookAz, DOME_RADIUS);
+        if (snapImmediately) {
+          controls.target.copy(lookTarget);
+          desiredTargetVec = null;
+          controls.update();
+        } else {
+          desiredTargetVec = lookTarget;
+        }
+      } else {
+        activeAimInfo = null;
+        desiredTargetVec = null;
+        controls.enablePan = inputMode === 'drag';
+        camera.fov = 48;
+        camera.updateProjectionMatrix();
+        camera.position.set(0, 13, 24);
+        controls.target.set(0, 3.5, 0);
+        controls.update();
+      }
+    }
+
+    function updateHintAndVisibility() {
+      const isDome = viewMode === 'dome';
+      tabOrbit.classList.toggle('active', !isDome);
+      tabDome.classList.toggle('active', isDome);
+
+      orbitViewGroup.visible = !isDome;
+      skyDomeGroup.visible = isDome;
+      sunLight.visible = !isDome;
+      domeCamBox.classList.toggle('visible', isDome);
+
+      if (observerMarkerGroup) {
+        observerMarkerGroup.visible = isDome && domeCameraMode === 'overview';
+      }
+
+      camOverviewBtn.classList.toggle('active', domeCameraMode === 'overview');
+      camObserverBtn.classList.toggle('active', domeCameraMode === 'observer');
+
+      if (inputMode === 'sensor') {
+        hintText.textContent = '센서 추적 모드 · 휴대폰을 기울이거나 돌리면 시야가 따라갑니다 (드래그 회전 버튼으로 즉시 전환)';
+      } else if (!isDome) {
+        hintText.textContent = '드래그 회전 모드 · 드래그/터치로 회전, 스크롤: 줌, 천체 클릭: 점선 궤적 확인';
+      } else if (domeCameraMode === 'observer') {
+        hintText.textContent = '드래그 회전 모드 · 드래그로 사방·천정 둘러보기 · 빨강=북(0°), 파랑=동(90°), 노랑=남(180°), 보라=서(270°)';
+      } else {
+        hintText.textContent = '드래그 회전 모드 · 고도 0°(외곽 링) ~ 90°(천정) · 빨강=북(0°), 파랑=동(90°), 노랑=남(180°), 보라=서(270°)';
+      }
+    }
+
+    function handleDeviceOrientation(event) {
+      if (inputMode !== 'sensor' || viewMode !== 'dome' || domeCameraMode !== 'observer') return;
+
+      let compassAz = null;
+      if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
+        compassAz = event.webkitCompassHeading;
+      } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
+        const screenAngle = (window.screen?.orientation?.angle || window.orientation || 0);
+        compassAz = (360 - event.alpha + screenAngle) % 360;
+      }
+
+      let pitchAlt = 30;
+      if (typeof event.beta === 'number' && !Number.isNaN(event.beta)) {
+        pitchAlt = Math.max(-20, Math.min(88, Number((event.beta - 45).toFixed(1))));
+      }
+
+      if (compassAz !== null) {
+        const normAz = Number((((compassAz % 360) + 360) % 360).toFixed(1));
+        sensorDesiredTargetVec = altAzToDomeVector(pitchAlt, normAz, DOME_RADIUS);
+        sensorStatus.textContent = `센서 시야: 방위 ${normAz}° (${azimuthToCardinal(normAz)}) · 고도 ${pitchAlt > 0 ? '+' : ''}${pitchAlt}°`;
+      }
+    }
+
+    async function enableSensorMode() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const res = await DeviceOrientationEvent.requestPermission();
+          if (res !== 'granted') {
+            sensorStatus.textContent = '센서 권한이 거부되었습니다. 드래그 회전 모드로 유지됩니다.';
+            return;
+          }
+        } catch (err) {
+          sensorStatus.textContent = '센서 권한 요청 중 오류가 발생했습니다(HTTPS 환경 필요).';
+          return;
+        }
+      }
+
+      if (!sensorListenerAttached && typeof window !== 'undefined') {
+        window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+        sensorListenerAttached = true;
+      }
+
+      inputMode = 'sensor';
+      followSelectedTarget = false;
+      desiredTargetVec = null;
+      syncFollowButtons();
+
+      viewMode = 'dome';
+      domeCameraMode = 'observer';
+      applyCameraPreset(30, 180, true);
+      syncInputModeUI();
+      syncSceneToTime();
+    }
+
+    function enableDragMode() {
+      inputMode = 'drag';
+      sensorDesiredTargetVec = null;
+      syncInputModeUI();
+      if (viewMode === 'dome' && domeCameraMode === 'observer') {
+        camera.position.copy(OBSERVER_EYE_POS);
+      }
+    }
+
+    sensorBtn.addEventListener('click', () => {
+      if (inputMode === 'sensor') {
+        enableDragMode();
+      } else {
+        enableSensorMode();
+      }
+    });
+
+    dragBtn.addEventListener('click', () => {
+      enableDragMode();
+    });
+
+    gpsBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        sensorStatus.textContent = '이 브라우저는 GPS 위치 기능을 지원하지 않습니다.';
+        return;
+      }
+      sensorStatus.textContent = 'GPS 현재 위치를 확인하는 중...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(4));
+          const lon = Number(pos.coords.longitude.toFixed(4));
+          const elev = Math.round(pos.coords.altitude || 50);
+
+          gpsOption.value = `${lat},${lon},${elev}`;
+          gpsOption.textContent = `GPS 현재 위치 (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
+          gpsOption.disabled = false;
+
+          selectSiteValues(lat, lon, elev, 'GPS 현재 위치', gpsOption.value);
+          updateObserverStatusText('GPS 반영됨');
+        },
+        (err) => {
+          sensorStatus.textContent = `GPS 위치를 가져오지 못했습니다: ${err.message}`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    function aimObserverAtSelectedBody(snapImmediately = true) {
+      enableDragMode();
+      const body = CELESTIAL_BODIES.find((b) => b.id === selectedBodyId) || CELESTIAL_BODIES[0];
+      const info = evaluateBodyAtMinute(body, currentMinutes);
+
+      viewMode = 'dome';
+      domeCameraMode = 'observer';
+      activeAimInfo = {
+        bodyName: body.name,
+        altitude: info.altitude,
+        azimuth: info.azimuth,
+        direction: info.direction
+      };
+
+      updateHintAndVisibility();
+      applyCameraPreset(info.altitude, info.azimuth, snapImmediately);
+    }
+
+    function toggleFollowSelectedTarget() {
+      followSelectedTarget = !followSelectedTarget;
+      syncFollowButtons();
+
+      if (followSelectedTarget) {
+        aimObserverAtSelectedBody(true);
+      } else {
+        desiredTargetVec = null;
+      }
+      updateDetailsPanel();
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      if (mode !== 'dome' && followSelectedTarget) {
+        followSelectedTarget = false;
+        syncFollowButtons();
+      }
+      updateHintAndVisibility();
+      applyCameraPreset();
+      syncInputModeUI();
+      syncSceneToTime();
+    }
+
+    function setDomeCameraMode(camMode, lookAlt = 35, lookAz = 180) {
+      domeCameraMode = camMode;
+      if (camMode === 'overview') {
+        activeAimInfo = null;
+        if (followSelectedTarget) {
+          followSelectedTarget = false;
+          syncFollowButtons();
+        }
+        if (inputMode === 'sensor') {
+          enableDragMode();
+        }
+      }
+      updateHintAndVisibility();
+      applyCameraPreset(lookAlt, lookAz);
+      syncInputModeUI();
+      updateDetailsPanel();
+    }
+
+    tabOrbit.addEventListener('click', () => setViewMode('orbit'));
+    tabDome.addEventListener('click', () => setViewMode('dome'));
+    camOverviewBtn.addEventListener('click', () => setDomeCameraMode('overview'));
+    camObserverBtn.addEventListener('click', () => setDomeCameraMode('observer', 35, 180));
+
+    document.getElementById('look-selected-dome-btn').addEventListener('click', () => aimObserverAtSelectedBody(true));
+    document.getElementById('look-selected-panel-btn').addEventListener('click', () => aimObserverAtSelectedBody(true));
+    followDomeBtn.addEventListener('click', toggleFollowSelectedTarget);
+    followPanelBtn.addEventListener('click', toggleFollowSelectedTarget);
+
+    document.querySelectorAll('.look-presets button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        enableDragMode();
+        const az = Number(btn.dataset.lookAz);
+        const alt = Number(btn.dataset.lookAlt);
+        activeAimInfo = null;
+        followSelectedTarget = false;
+        desiredTargetVec = null;
+        syncFollowButtons();
+        viewMode = 'dome';
+        domeCameraMode = 'observer';
+        updateHintAndVisibility();
+        applyCameraPreset(alt, az);
+        syncSceneToTime();
+        updateDetailsPanel();
+      });
+    });
+
+    const bodySearchInput = document.getElementById('body-search-input');
+    const bodySearchGoBtn = document.getElementById('body-search-go-btn');
+    const bodySearchClearBtn = document.getElementById('body-search-clear-btn');
+    const clearSearchHistoryBtn = document.getElementById('clear-search-history-btn');
+
+    bodySearchInput.addEventListener('input', (e) => {
+      searchFilterText = e.target.value;
+      const matches = findMatchingBodies(searchFilterText);
+      renderBodyPills();
+      document.getElementById('body-list-caption').textContent = searchFilterText.trim()
+        ? `"${searchFilterText.trim()}" 필터 (${matches.length}개)`
+        : '천체 클릭 시 시간대별 위치 마커 + 점선 궤적 표시';
+    });
+
+    bodySearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        executeBodySearch(bodySearchInput.value, true);
+      }
+    });
+
+    bodySearchGoBtn.addEventListener('click', () => {
+      executeBodySearch(bodySearchInput.value, true);
+    });
+
+    bodySearchClearBtn.addEventListener('click', () => {
+      bodySearchInput.value = '';
+      executeBodySearch('', false);
+    });
+
+    clearSearchHistoryBtn.addEventListener('click', () => {
+      searchHistory = [];
+      saveSearchHistory(searchHistory);
+      renderSearchHistoryUI();
+    });
+
+    const pillsContainer = document.getElementById('body-pills');
+    const scheduleList = document.getElementById('schedule-list');
+    const logsPane = document.getElementById('logs-pane');
+    const logList = document.getElementById('log-list');
+    const memoInput = document.getElementById('memo-input');
+    const saveLogBtn = document.getElementById('save-log-btn');
+    const importJsonBtn = document.getElementById('import-json-btn');
+    const importJsonFile = document.getElementById('import-json-file');
+    const exportJsonBtn = document.getElementById('export-json-btn');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    const clearLogsBtn = document.getElementById('clear-logs-btn');
+    const subtabScheduleBtn = document.getElementById('subtab-schedule');
+    const subtabLogsBtn = document.getElementById('subtab-logs');
+    const logCountBadge = document.getElementById('log-count-badge');
+    const timeSlider = document.getElementById('time-slider');
+    const timeReadout = document.getElementById('time-readout');
+
+    importJsonBtn.addEventListener('click', () => importJsonFile.click());
+    importJsonFile.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) importLogsFromJsonFile(file);
+      e.target.value = '';
+    });
+
+    exportJsonBtn.addEventListener('click', exportLogsAsJson);
+    exportCsvBtn.addEventListener('click', exportLogsAsCsv);
+
+    function setDetailSubtab(tabName) {
+      const isLogs = tabName === 'logs';
+      subtabScheduleBtn.classList.toggle('active', !isLogs);
+      subtabLogsBtn.classList.toggle('active', isLogs);
+      scheduleList.style.display = isLogs ? 'none' : 'flex';
+      logsPane.style.display = isLogs ? 'flex' : 'none';
+      if (isLogs) renderLogsList();
+    }
+
+    subtabScheduleBtn.addEventListener('click', () => setDetailSubtab('schedule'));
+    subtabLogsBtn.addEventListener('click', () => setDetailSubtab('logs'));
+
+    function renderLogsList() {
+      logCountBadge.textContent = String(observationLogs.length);
+      logList.innerHTML = '';
+
+      if (observationLogs.length === 0) {
+        logList.innerHTML = `<div class="status-line" style="padding:10px 4px;">저장된 관측 기록이 없습니다. 메모를 적고 [기록 저장]을 누르거나 [JSON 불러오기]로 파일을 가져오세요.</div>`;
+        return;
+      }
+
+      observationLogs.forEach((entry) => {
+        const card = document.createElement('div');
+        card.className = 'log-entry';
+        const locSuffix = (typeof entry.lat === 'number' && typeof entry.lon === 'number')
+          ? ` · ${entry.locationLabel ? escapeHtml(entry.locationLabel) + ' ' : ''}(${entry.lat.toFixed(2)}°, ${entry.lon.toFixed(2)}°)`
+          : '';
+        card.innerHTML = `
+          <div class="log-entry-top">
+            <span class="log-entry-title">${entry.bodyName} (${entry.bodyEn}) · ${entry.date} ${entry.timeLabel} KST</span>
+            <button type="button" class="log-del-btn" title="삭제">삭제</button>
+          </div>
+          <div class="log-entry-meta">고도 ${entry.altitude > 0 ? '+' : ''}${entry.altitude}° · 방위각 ${entry.azimuth}° (${entry.direction})${locSuffix}</div>
+          <div class="log-entry-memo">${entry.memo ? escapeHtml(entry.memo) : '<span style="color:var(--muted)">메모 없음</span>'}</div>
+        `;
+
+        card.querySelector('.log-del-btn').addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          observationLogs = observationLogs.filter((item) => item.id !== entry.id);
+          saveObservationLogs(observationLogs);
+          renderLogsList();
+        });
+
+        card.addEventListener('click', () => {
+          if (entry.date) dateInput.value = entry.date;
+          if (typeof entry.minutes === 'number') {
+            currentMinutes = entry.minutes;
+            timeSlider.value = String(entry.minutes);
+          }
+          if (typeof entry.lat === 'number' && typeof entry.lon === 'number') {
+            observerLat = entry.lat;
+            observerLon = entry.lon;
+            observerElev = entry.elev || 0;
+            observerLabel = entry.locationLabel || '기록 좌표';
+            latInput.value = String(observerLat);
+            lonInput.value = String(observerLon);
+            elevInput.value = String(observerElev);
+            updateObserverStatusText('기록 위치 복원');
+          }
+          if (entry.bodyId) {
+            selectedBodyId = entry.bodyId;
+            renderBodyPills();
+          }
+          rebuildBackgroundOrbits();
+          syncSceneToTime();
+        });
+
+        logList.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    function handleSaveObservationLog() {
+      const body = CELESTIAL_BODIES.find((b) => b.id === selectedBodyId) || CELESTIAL_BODIES[0];
+      const info = evaluateBodyAtMinute(body, currentMinutes);
+      const memoText = memoInput.value.trim();
+
+      const newEntry = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        date: dateInput.value,
+        minutes: Math.round(currentMinutes),
+        timeLabel: info.timeLabel,
+        bodyId: body.id,
+        bodyName: body.name,
+        bodyEn: body.en,
+        altitude: info.altitude,
+        azimuth: info.azimuth,
+        direction: info.direction,
+        lat: observerLat,
+        lon: observerLon,
+        elev: observerElev,
+        locationLabel: observerLabel,
+        memo: memoText,
+        savedAt: new Date().toISOString()
+      };
+
+      observationLogs = [newEntry, ...observationLogs];
+      saveObservationLogs(observationLogs);
+      memoInput.value = '';
+      setDetailSubtab('logs');
+    }
+
+    saveLogBtn.addEventListener('click', handleSaveObservationLog);
+    memoInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleSaveObservationLog();
+    });
+
+    clearLogsBtn.addEventListener('click', () => {
+      if (observationLogs.length === 0) return;
+      observationLogs = [];
+      saveObservationLogs(observationLogs);
+      renderLogsList();
+    });
+
+    function renderBodyPills() {
+      pillsContainer.innerHTML = '';
+      const filtered = findMatchingBodies(searchFilterText);
+
+      if (filtered.length === 0) {
+        pillsContainer.innerHTML = `<span style="font-size:11px; color:var(--muted);">일치하는 천체가 없습니다. [초기화]를 눌러 전체 목록을 보세요.</span>`;
+        return;
+      }
+
+      filtered.forEach((b) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `body-pill ${b.id === selectedBodyId ? 'selected' : ''}`;
+        btn.innerHTML = `<span class="dot" style="background:${b.color}"></span>${b.name} (${b.en})`;
+        btn.addEventListener('click', () => selectBody(b.id));
+        pillsContainer.appendChild(btn);
+      });
+    }
+
+    function selectBody(bodyId) {
+      selectedBodyId = bodyId;
+      renderBodyPills();
+      rebuildTrajectoryForSelectedBody();
+      if (followSelectedTarget) {
+        aimObserverAtSelectedBody(false);
+      }
+      updateDetailsPanel();
+    }
+
+    function updateDetailsPanel() {
+      const body = CELESTIAL_BODIES.find((b) => b.id === selectedBodyId) || CELESTIAL_BODIES[0];
+      const nowInfo = evaluateBodyAtMinute(body, currentMinutes);
+      const winSummary = computeObservingSummary(body);
+      const modeLabel = viewMode === 'dome'
+        ? (domeCameraMode === 'observer' ? '관측자 시점' : '돔 조감도')
+        : '궤도 뷰';
+
+      const trackBadge = (viewMode === 'dome' && domeCameraMode === 'observer' && followSelectedTarget)
+        ? ` · 추적 ${nowInfo.direction}(${nowInfo.azimuth}°, ${nowInfo.altitude > 0 ? '+' : ''}${nowInfo.altitude}°)`
+        : (viewMode === 'dome' && domeCameraMode === 'observer' && activeAimInfo)
+          ? ` · 시선 ${activeAimInfo.direction}(${activeAimInfo.azimuth}°, ${activeAimInfo.altitude > 0 ? '+' : ''}${activeAimInfo.altitude}°)`
+          : '';
+
+      document.getElementById('sel-name').textContent = `${body.name} (${body.en})`;
+      document.getElementById('sel-sub').textContent = `${dateInput.value} · ${nowInfo.timeLabel} KST · ${modeLabel}${trackBadge}`;
+      document.getElementById('sel-color-dot').style.background = body.color;
+
+      document.getElementById('sel-alt').textContent = `${nowInfo.altitude > 0 ? '+' : ''}${nowInfo.altitude}°`;
+      document.getElementById('sel-az').textContent = `${nowInfo.azimuth}°`;
+      document.getElementById('sel-extra').textContent = body.id === 'earth' ? '관측자 모행성' : `${nowInfo.distanceAu} AU · ${nowInfo.direction}`;
+
+      document.getElementById('transit-time-val').textContent = winSummary.transitLabel;
+      document.getElementById('transit-detail-sub').textContent =
+        `최고 고도 ${winSummary.maxAltitude > 0 ? '+' : ''}${winSummary.maxAltitude}° · ${winSummary.transitDirection}(${winSummary.transitAzimuth}°)`;
+
+      document.getElementById('alt30-range-val').textContent = winSummary.alt30RangeText;
+      const alt30SubEl = document.getElementById('alt30-duration-sub');
+      alt30SubEl.textContent = winSummary.alt30DurationText;
+      alt30SubEl.classList.toggle('dim', winSummary.is30Dim);
+
+      logCountBadge.textContent = String(observationLogs.length);
+
+      const badge = document.getElementById('sel-horizon-badge');
+      if (nowInfo.isAboveHorizon) {
+        badge.className = 'horizon-tag horizon-up';
+        badge.textContent = `지평선 위 (${nowInfo.altitude}° · ${nowInfo.direction} 방향 관측 가능)`;
+      } else {
+        badge.className = 'horizon-tag horizon-down';
+        badge.textContent = `지평선 아래 (${nowInfo.altitude}° · 현재 관측 곤란)`;
+      }
+
+      scheduleList.innerHTML = '';
+      for (let m = 0; m <= WINDOW_MINUTES; m += 60) {
+        const slot = evaluateBodyAtMinute(body, m);
+        const isActive = Math.abs(m - currentMinutes) < 30;
+        const row = document.createElement('div');
+        row.className = `schedule-item ${isActive ? 'active-slot' : ''}`;
+        row.innerHTML = `
+          <span class="slot-time">${slot.timeLabel}</span>
+          <span>고도 ${slot.altitude > 0 ? '+' : ''}${slot.altitude}°</span>
+          <span>방위 ${slot.azimuth}° (${slot.direction})</span>
+          <span class="${slot.isAboveHorizon ? 'slot-vis-up' : 'slot-vis-down'}">${slot.isAboveHorizon ? '관측가' : '하강'}</span>
+        `;
+        row.addEventListener('click', () => {
+          currentMinutes = m;
+          timeSlider.value = String(m);
+          syncSceneToTime();
+        });
+        scheduleList.appendChild(row);
+      }
+    }
+
+    function syncSceneToTime() {
+      timeReadout.textContent = formatKstLabel(getDateAtMinutes(currentMinutes));
+      let selectedInfo = null;
+
+      CELESTIAL_BODIES.forEach((body) => {
+        const info = evaluateBodyAtMinute(body, currentMinutes);
+        if (body.id === selectedBodyId) {
+          selectedInfo = info;
+        }
+        const item = bodyMeshes.get(body.id);
+        if (item) {
+          item.group.position.copy(info.position);
+          const scale = body.id === selectedBodyId ? 1.25 : 1.0;
+          item.group.scale.setScalar(scale);
+
+          if (viewMode === 'dome') {
+            item.mat.emissiveIntensity = info.isAboveHorizon ? 0.55 : 0.12;
+            item.mat.opacity = info.isAboveHorizon ? 1.0 : 0.35;
+          } else {
+            item.mat.emissiveIntensity = body.id === 'sun' ? 0.9 : 0.22;
+            item.mat.opacity = 1.0;
+          }
+        }
+      });
+
+      if (followSelectedTarget && selectedInfo && viewMode === 'dome' && domeCameraMode === 'observer') {
+        activeAimInfo = {
+          bodyName: selectedBodyId,
+          altitude: selectedInfo.altitude,
+          azimuth: selectedInfo.azimuth,
+          direction: selectedInfo.direction
+        };
+        desiredTargetVec = altAzToDomeVector(selectedInfo.altitude, selectedInfo.azimuth, DOME_RADIUS);
+      }
+
+      rebuildTrajectoryForSelectedBody();
+      updateDetailsPanel();
+    }
+
+    timeSlider.addEventListener('input', (e) => {
+      currentMinutes = Number(e.target.value);
+      syncSceneToTime();
+    });
+
+    locationSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val.startsWith('fav:')) {
+        const favId = val.slice(4);
+        const found = favoriteSites.find((s) => s.id === favId);
+        if (found) {
+          selectSiteValues(found.lat, found.lon, found.elev, found.name, val);
+          updateObserverStatusText('즐겨찾기 선택');
+        }
+        return;
+      }
+
+      const selectedOpt = locationSelect.options[locationSelect.selectedIndex];
+      const [lat, lon, elev] = val.split(',').map(Number);
+      const label = selectedOpt ? selectedOpt.textContent.split(' (')[0] : '관측지';
+      selectSiteValues(lat, lon, elev || 0, label, val);
+    });
+
+    dateInput.addEventListener('change', () => {
+      rebuildBackgroundOrbits();
+      syncSceneToTime();
+    });
+
+    const playBtn = document.getElementById('play-btn');
+    playBtn.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      playBtn.classList.toggle('active', isPlaying);
+      playBtn.textContent = isPlaying ? '⏸ 일시정지' : '▶ 시간 재생';
+    });
+
+    document.getElementById('reset-view-btn').addEventListener('click', () => {
+      applyCameraPreset(35, 180, true);
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const tooltip = document.getElementById('tooltip');
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const markerHits = raycaster.intersectObjects(markerMeshes, false);
+      if (markerHits.length > 0) {
+        const info = markerHits[0].object.userData.markerInfo;
+        if (info) {
+          currentMinutes = info.minutes;
+          timeSlider.value = String(info.minutes);
+          syncSceneToTime();
+          return;
+        }
+      }
+
+      const bodyHits = raycaster.intersectObjects(pickableMeshes, false);
+      if (bodyHits.length > 0) {
+        const clickedId = bodyHits[0].object.userData.bodyId;
+        if (clickedId) selectBody(clickedId);
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const markerHits = raycaster.intersectObjects(markerMeshes, false);
+      if (markerHits.length > 0) {
+        const { markerInfo, bodyName } = markerHits[0].object.userData;
+        tooltip.style.display = 'block';
+        tooltip.style.left = `${e.clientX + 14}px`;
+        tooltip.style.top = `${e.clientY + 14}px`;
+        tooltip.innerHTML = `
+          <strong>${bodyName} · ${markerInfo.timeLabel} KST</strong><br/>
+          고도: <b>${markerInfo.altitude > 0 ? '+' : ''}${markerInfo.altitude}°</b> · 방위각: <b>${markerInfo.azimuth}° (${markerInfo.direction})</b><br/>
+          <span style="color:${markerInfo.isAboveHorizon ? '#86efac' : '#fda4af'}">${markerInfo.isAboveHorizon ? '지평선 위 관측 가능' : '지평선 아래'}</span>
+        `;
+        return;
+      }
+
+      const bodyHits = raycaster.intersectObjects(pickableMeshes, false);
+      if (bodyHits.length > 0) {
+        const bId = bodyHits[0].object.userData.bodyId;
+        const body = CELESTIAL_BODIES.find((b) => b.id === bId);
+        const info = evaluateBodyAtMinute(body, currentMinutes);
+        tooltip.style.display = 'block';
+        tooltip.style.left = `${e.clientX + 14}px`;
+        tooltip.style.top = `${e.clientY + 14}px`;
+        tooltip.innerHTML = `
+          <strong>${body.name} (${body.en})</strong> — 클릭해 시간별 궤적 보기<br/>
+          현재(${info.timeLabel}) 고도: <b>${info.altitude > 0 ? '+' : ''}${info.altitude}°</b> · 방위각: <b>${info.azimuth}° (${info.direction})</b>
+        `;
+        return;
+      }
+
+      tooltip.style.display = 'none';
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      syncMobilePanelsCollapseUI();
+    });
+
+    syncMobilePanelsCollapseUI();
+    renderFavoriteSitesUI();
+    renderSearchHistoryUI();
+    renderBodyPills();
+    rebuildBackgroundOrbits();
+    syncFollowButtons();
+    syncInputModeUI();
+    syncSceneToTime();
+    renderLogsList();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('서비스 워커 등록 실패:', err);
+        });
+      });
+    }
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (isPlaying) {
+        currentMinutes = (currentMinutes + dt * 30) % (WINDOW_MINUTES + 1);
+        timeSlider.value = String(Math.round(currentMinutes));
+        syncSceneToTime();
+      }
+
+      if (inputMode === 'sensor' && sensorDesiredTargetVec && viewMode === 'dome' && domeCameraMode === 'observer') {
+        camera.position.copy(OBSERVER_EYE_POS);
+        controls.target.lerp(sensorDesiredTargetVec, Math.min(1, dt * 10));
+      } else if (followSelectedTarget && desiredTargetVec && viewMode === 'dome' && domeCameraMode === 'observer') {
+        camera.position.copy(OBSERVER_EYE_POS);
+        controls.target.lerp(desiredTargetVec, Math.min(1, dt * 8));
+        if (controls.target.distanceToSquared(desiredTargetVec) < 0.0001) {
+          controls.target.copy(desiredTargetVec);
+          desiredTargetVec = null;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
