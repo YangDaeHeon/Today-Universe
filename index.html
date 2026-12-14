@@ -99,7 +99,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     label {
@@ -126,7 +126,7 @@
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 6px 10px;
+      padding: 5px 9px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -164,7 +164,7 @@
 
     .info-box {
       pointer-events: auto;
-      min-width: 250px;
+      min-width: 260px;
     }
 
     .coords {
@@ -211,7 +211,7 @@
     <div class="panel">
       <div class="title-row">
         <span>Today universe.</span>
-        <span class="badge" id="view-badge">지구 1인칭 시점</span>
+        <span class="badge" id="view-badge">지구 1인칭 · 360° 전방위</span>
         <span class="badge" id="track-badge">추적 OFF</span>
       </div>
       <div class="controls-grid">
@@ -219,10 +219,11 @@
         <label>시각 <input type="time" id="time-input" step="60" /></label>
         <button id="play-btn" class="primary">재생 (1x)</button>
         <select id="speed-select" title="시간 배속">
-          <option value="1">1배속</option>
-          <option value="60">60배속 (1분/초)</option>
+          <option value="1">1배속 (실시간)</option>
+          <option value="120">120배속 (2분/초)</option>
           <option value="600">600배속 (10분/초)</option>
           <option value="3600">3600배속 (1시간/초)</option>
+          <option value="14400">14400배속 (4시간/초)</option>
         </select>
         <button id="now-btn">현재 시각</button>
       </div>
@@ -240,14 +241,15 @@
       <div class="controls-grid" style="margin-top: 8px;">
         <button id="toggle-track-btn" class="primary">추적 켜기</button>
         <button id="clear-track-btn" class="stop">추적 끄기</button>
+        <button id="orbit-toggle-btn" class="primary">궤적 표시 ON</button>
       </div>
       <div class="help-text">
-        한 손/좌클릭 드래그: 시선 회전(관성 적용) · 두 손가락 핀치/휠/우클릭 상하 드래그: 줌인·줌아웃 · 천체 클릭: 추적 토글
+        좌우/상하 360° 드래그(발 아래 포함) · 핀치/휠/우클릭 상하 드래그: 줌 · 천체 클릭: 추적 및 이동 궤적 표시
       </div>
     </div>
 
     <div class="panel zoom-box">
-      <label>줌(FOV) <input type="range" id="fov-slider" min="8" max="85" step="1" value="65" /></label>
+      <label>줌(FOV) <input type="range" id="fov-slider" min="6" max="90" step="1" value="65" /></label>
       <span id="fov-label" style="font-variant-numeric: tabular-nums; min-width: 36px;">65°</span>
     </div>
   </div>
@@ -264,19 +266,23 @@
     const OBSERVER_ELEV = 50;
     const SKY_RADIUS = 200;
 
+    // 태양계 주요 천체 + 외행성 + 명왕성(카이퍼 벨트)
     const TARGET_BODIES = [
-      { key: 'Sun', label: '태양', body: Body.Sun, color: 0xfacc15, radius: 4.5 },
-      { key: 'Moon', label: '달', body: Body.Moon, color: 0xe2e8f0, radius: 3.8 },
-      { key: 'Mercury', label: '수성', body: Body.Mercury, color: 0x94a3b8, radius: 2.2 },
-      { key: 'Venus', label: '금성', body: Body.Venus, color: 0xfef08a, radius: 2.8 },
-      { key: 'Mars', label: '화성', body: Body.Mars, color: 0xf87171, radius: 2.6 },
-      { key: 'Jupiter', label: '목성', body: Body.Jupiter, color: 0xfdba74, radius: 3.6 },
-      { key: 'Saturn', label: '토성', body: Body.Saturn, color: 0xfde68a, radius: 3.3 }
+      { key: 'Sun', label: '태양', body: Body.Sun, color: 0xfacc15, radius: 4.5, category: 'star' },
+      { key: 'Moon', label: '달', body: Body.Moon, color: 0xe2e8f0, radius: 3.8, category: 'moon' },
+      { key: 'Mercury', label: '수성', body: Body.Mercury, color: 0x94a3b8, radius: 2.2, category: 'planet' },
+      { key: 'Venus', label: '금성', body: Body.Venus, color: 0xfef08a, radius: 2.8, category: 'planet' },
+      { key: 'Mars', label: '화성', body: Body.Mars, color: 0xf87171, radius: 2.6, category: 'planet' },
+      { key: 'Jupiter', label: '목성', body: Body.Jupiter, color: 0xfdba74, radius: 3.6, category: 'planet' },
+      { key: 'Saturn', label: '토성', body: Body.Saturn, color: 0xfde68a, radius: 3.3, category: 'planet', hasRing: true },
+      { key: 'Uranus', label: '천왕성', body: Body.Uranus, color: 0x67e8f9, radius: 2.9, category: 'planet' },
+      { key: 'Neptune', label: '해왕성', body: Body.Neptune, color: 0x60a5fa, radius: 2.9, category: 'planet' },
+      { key: 'Pluto', label: '명왕성(KBO)', body: Body.Pluto, color: 0xd8b4fe, radius: 2.3, category: 'kbo' }
     ];
 
-    // 지구 1인칭 시점 상태
+    // 360도 전방위(발 아래 -89.9° ~ 천정 +89.9°) 시점 상태
     let yawDeg = 180; // 0=북, 90=동, 180=남, 270=서
-    let pitchDeg = 18; // 지평선 위 고도 각도
+    let pitchDeg = 18;
     let yawVel = 0;
     let pitchVel = 0;
     let fovDeg = 65;
@@ -284,6 +290,7 @@
     let observerDate = new Date();
     let isPlaying = false;
     let speedMultiplier = 1;
+    let showOrbitPath = true;
 
     let selectedBodyKey = null;
     let isTracking = false;
@@ -297,11 +304,10 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x050811);
 
-    // 지구 관측자 원점(0,0,0)에 고정된 1인칭 카메라
     const camera = new THREE.PerspectiveCamera(fovDeg, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.set(0, 0, 0);
 
-    // 지평선 및 30°/60° 고도 가이드 링 생성
+    // 지평선(0°) 및 고도 링 가이드
     function createAltitudeRing(altDeg, colorHex, opacity) {
       const altRad = THREE.MathUtils.degToRad(altDeg);
       const ringRadius = SKY_RADIUS * Math.cos(altRad);
@@ -325,12 +331,12 @@
       return new THREE.Line(geo, mat);
     }
 
-    scene.add(createAltitudeRing(0, 0x38bdf8, 0.35));
-    scene.add(createAltitudeRing(30, 0x64748b, 0.14));
-    scene.add(createAltitudeRing(60, 0x64748b, 0.12));
+    scene.add(createAltitudeRing(0, 0x38bdf8, 0.4));
+    scene.add(createAltitudeRing(45, 0x64748b, 0.14));
+    scene.add(createAltitudeRing(-45, 0x475569, 0.14));
 
     // 배경 별 필드
-    const starCount = 1400;
+    const starCount = 1500;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const u = Math.random();
@@ -357,7 +363,18 @@
       return new THREE.Vector3(x, y, z);
     }
 
-    // 천체 메시 및 큰 터치 영역
+    // 선택 천체 이동 궤적 라인
+    const orbitLineGeo = new THREE.BufferGeometry();
+    const orbitLineMat = new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.72
+    });
+    const orbitLine = new THREE.Line(orbitLineGeo, orbitLineMat);
+    orbitLine.visible = false;
+    scene.add(orbitLine);
+
+    // 천체 메시(토성 고리 포함) + 터치 히트박스
     const bodyMeshes = new Map();
     const pickableMeshes = [];
     const bodyButtonsWrap = document.getElementById('body-buttons');
@@ -369,14 +386,29 @@
         new THREE.SphereGeometry(item.radius, 24, 24),
         new THREE.MeshBasicMaterial({ color: item.color })
       );
+      group.add(visibleMesh);
+
+      if (item.hasRing) {
+        const ringGeo = new THREE.RingGeometry(item.radius * 1.35, item.radius * 2.25, 48);
+        ringGeo.rotateX(Math.PI * 0.36);
+        ringGeo.rotateY(Math.PI * 0.12);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xfde68a,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.75
+        });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        group.add(ringMesh);
+      }
 
       const hitMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(item.radius * 2.8, 12, 12),
+        new THREE.SphereGeometry(item.radius * 3.0, 12, 12),
         new THREE.MeshBasicMaterial({ visible: false })
       );
       hitMesh.userData.bodyKey = item.key;
 
-      group.add(visibleMesh, hitMesh);
+      group.add(hitMesh);
       scene.add(group);
       bodyMeshes.set(item.key, { group, visibleMesh, hitMesh, meta: item });
       pickableMeshes.push(hitMesh);
@@ -416,6 +448,32 @@
       }
     }
 
+    // 선택된 천체의 관측 시각 기준 앞뒤 12시간 하늘 궤적 계산
+    function updateSelectedOrbitLine(item, baseDate) {
+      if (!item || !showOrbitPath) {
+        orbitLine.visible = false;
+        return;
+      }
+
+      const points = [];
+      const steps = 48;
+      const windowHours = 12;
+
+      for (let i = 0; i <= steps; i++) {
+        const tRatio = i / steps - 0.5; // -0.5 ~ +0.5
+        const sampleDate = new Date(baseDate.getTime() + tRatio * windowHours * 3600 * 1000);
+        const sampleTime = MakeTime(sampleDate);
+        const equ = Equator(item.body, sampleTime, observer, true, true);
+        const hor = Horizon(sampleTime, observer, equ.ra, equ.dec, 'normal');
+        points.push(altAzToVector3(hor.altitude, hor.azimuth, SKY_RADIUS));
+      }
+
+      orbitLine.geometry.dispose();
+      orbitLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
+      orbitLine.material.color.setHex(item.color);
+      orbitLine.visible = true;
+    }
+
     // 날짜/시각 제어
     const dateInput = document.getElementById('date-input');
     const timeInput = document.getElementById('time-input');
@@ -445,11 +503,7 @@
     const speedSelect = document.getElementById('speed-select');
     speedSelect.addEventListener('change', () => {
       speedMultiplier = Number(speedSelect.value);
-      if (isPlaying) {
-        playBtn.textContent = `일시정지 (${speedMultiplier}x)`;
-      } else {
-        playBtn.textContent = `재생 (${speedMultiplier}x)`;
-      }
+      playBtn.textContent = isPlaying ? `일시정지 (${speedMultiplier}x)` : `재생 (${speedMultiplier}x)`;
     });
 
     playBtn.addEventListener('click', () => {
@@ -465,7 +519,7 @@
 
     document.getElementById('toggle-track-btn').addEventListener('click', () => {
       if (!selectedBodyKey) {
-        selectedBodyKey = 'Jupiter';
+        selectedBodyKey = 'Saturn';
       }
       isTracking = !isTracking;
       yawVel = 0;
@@ -478,12 +532,20 @@
       stopTracking();
     });
 
+    const orbitToggleBtn = document.getElementById('orbit-toggle-btn');
+    orbitToggleBtn.addEventListener('click', () => {
+      showOrbitPath = !showOrbitPath;
+      orbitToggleBtn.textContent = showOrbitPath ? '궤적 표시 ON' : '궤적 표시 OFF';
+      const selectedItem = TARGET_BODIES.find((b) => b.key === selectedBodyKey);
+      updateSelectedOrbitLine(selectedItem, observerDate);
+    });
+
     // 줌(FOV) 제어
     const fovSlider = document.getElementById('fov-slider');
     const fovLabel = document.getElementById('fov-label');
 
     function setFov(nextFov) {
-      fovDeg = THREE.MathUtils.clamp(nextFov, 8, 85);
+      fovDeg = THREE.MathUtils.clamp(nextFov, 6, 90);
       camera.fov = fovDeg;
       camera.updateProjectionMatrix();
       fovSlider.value = String(Math.round(fovDeg));
@@ -498,9 +560,8 @@
     // 포인터(PC 마우스 + 모바일 멀티터치) 통합 조작 로직
     const raycaster = new THREE.Raycaster();
     const activePointers = new Map();
-    let dragMode = 'none'; // 'none' | 'look' | 'zoom' | 'pinch'
+    let dragMode = 'none';
     let lastSinglePos = { x: 0, y: 0 };
-    let primaryStartPos = { x: 0, y: 0 };
     let movedTotal = 0;
     let lastPinchDist = null;
     let didTapCandidate = false;
@@ -521,14 +582,12 @@
       if (activePointers.size === 1) {
         didTapCandidate = (e.button === 0);
         movedTotal = 0;
-        primaryStartPos = { x: e.clientX, y: e.clientY };
         lastSinglePos = { x: e.clientX, y: e.clientY };
         dragMode = (e.button === 2 || e.shiftKey) ? 'zoom' : 'look';
         yawVel = 0;
         pitchVel = 0;
         container.classList.add('dragging');
       } else if (activePointers.size >= 2) {
-        // 두 손가락 이상이면 탭 선택 취소하고 핀치 줌 전환
         didTapCandidate = false;
         dragMode = 'pinch';
         yawVel = 0;
@@ -539,7 +598,6 @@
 
     container.addEventListener('pointermove', (e) => {
       if (!activePointers.has(e.pointerId)) return;
-      const prev = activePointers.get(e.pointerId);
       const curr = { x: e.clientX, y: e.clientY };
       activePointers.set(e.pointerId, curr);
 
@@ -566,13 +624,13 @@
         if (dragMode === 'zoom') {
           setFov(fovDeg + dy * 0.22);
         } else {
-          // 줌인할수록 시선 회전 감도를 낮춰 정밀 조준 가능
           const zoomScale = THREE.MathUtils.clamp(fovDeg / 65, 0.14, 1.2);
           const sensitivity = 0.22 * zoomScale;
           const dYaw = -dx * sensitivity;
           const dPitch = dy * sensitivity;
           yawDeg = (yawDeg + dYaw + 360) % 360;
-          pitchDeg = THREE.MathUtils.clamp(pitchDeg + dPitch, -15, 89);
+          // 지평선 아래(-89.9°)부터 천정(+89.9°)까지 상하 전방위 회전 허용
+          pitchDeg = THREE.MathUtils.clamp(pitchDeg + dPitch, -89.9, 89.9);
           yawVel = dYaw;
           pitchVel = dPitch;
         }
@@ -650,7 +708,7 @@
         const entry = bodyMeshes.get(item.key);
         entry.group.position.copy(pos);
 
-        entry.visibleMesh.material.opacity = hor.altitude >= 0 ? 1.0 : 0.35;
+        entry.visibleMesh.material.opacity = hor.altitude >= 0 ? 1.0 : 0.45;
         entry.visibleMesh.material.transparent = hor.altitude < 0;
 
         computedCoords.set(item.key, {
@@ -669,12 +727,15 @@
           selectedCoordsEl.textContent =
             `고도: ${c.alt.toFixed(1)}° (${visibilityText}) · 방위각: ${c.az.toFixed(1)}°`;
 
+          updateSelectedOrbitLine(meta, observerDate);
+
           if (isTracking) {
             yawDeg = ((c.az % 360) + 360) % 360;
-            pitchDeg = THREE.MathUtils.clamp(c.alt, -15, 89);
+            pitchDeg = THREE.MathUtils.clamp(c.alt, -89.9, 89.9);
           }
         }
       } else {
+        orbitLine.visible = false;
         selectedNameEl.textContent = '없음 (하늘 탐색 중)';
         selectedCoordsEl.textContent = '고도: --° · 방위각: --°';
       }
@@ -688,16 +749,17 @@
       lastFrameTime = now;
 
       if (isPlaying) {
-        observerDate = new Date(observerDate.getTime() + dtSec * 1000 * speedMultiplier);
+        // 1배속일 때도 움직임을 쉽게 체감할 수 있도록 기본 시각 흐름에 visualBoost 적용
+        const effectiveSpeed = speedMultiplier === 1 ? 60 : speedMultiplier;
+        observerDate = new Date(observerDate.getTime() + dtSec * 1000 * effectiveSpeed);
         syncInputsFromDate(observerDate);
         updateCelestialPositions();
       }
 
-      // 추적 중이 아니고 드래그 중도 아닐 때만 부드러운 시선 관성 적용
       if (!isTracking && dragMode === 'none') {
         if (Math.abs(yawVel) > 0.005 || Math.abs(pitchVel) > 0.005) {
           yawDeg = (yawDeg + yawVel + 360) % 360;
-          pitchDeg = THREE.MathUtils.clamp(pitchDeg + pitchVel, -15, 89);
+          pitchDeg = THREE.MathUtils.clamp(pitchDeg + pitchVel, -89.9, 89.9);
           const damping = Math.pow(0.08, dtSec);
           yawVel *= damping;
           pitchVel *= damping;
