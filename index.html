@@ -211,8 +211,9 @@
     <div class="panel">
       <div class="title-row">
         <span>Today universe.</span>
-        <span class="badge" id="view-badge">지구 1인칭 · 360° 전방위</span>
+        <span class="badge" id="view-badge">지구 1인칭 · 휴대폰 시점</span>
         <span class="badge" id="track-badge">추적 OFF</span>
+        <span class="badge" id="sensor-badge">센서 대기</span>
       </div>
       <div class="controls-grid">
         <label>날짜 <input type="date" id="date-input" /></label>
@@ -226,6 +227,7 @@
           <option value="14400">14400배속 (4시간/초)</option>
         </select>
         <button id="now-btn">현재 시각</button>
+        <button id="sensor-btn" class="primary">휴대폰 센서 ON</button>
       </div>
     </div>
 
@@ -236,15 +238,15 @@
 
   <div class="hud-bottom">
     <div class="panel info-box">
-      <div><strong>선택 천체:</strong> <span id="selected-name">없음 (하늘 탐색 중)</span></div>
+      <div><strong>선택 천체:</strong> <span id="selected-name">없음 (휴대폰 시점 탐색 중)</span></div>
       <div class="coords" id="selected-coords">고도: --° · 방위각: --°</div>
       <div class="controls-grid" style="margin-top: 8px;">
-        <button id="toggle-track-btn" class="primary">추적 켜기</button>
+        <button id="toggle-track-btn" class="primary">추적 켜기 (35°)</button>
         <button id="clear-track-btn" class="stop">추적 끄기</button>
         <button id="orbit-toggle-btn" class="primary">궤적 표시 ON</button>
       </div>
       <div class="help-text">
-        좌우/상하 360° 드래그(발 아래 포함) · 핀치/휠/우클릭 상하 드래그: 줌 · 천체 클릭: 추적 및 이동 궤적 표시
+        천체 클릭: 줌 35° + 자동 추적 및 이동 · 비추적 시: 휴대폰 방향 연동 또는 360° 드래그 · 핀치/휠: 줌
       </div>
     </div>
 
@@ -260,13 +262,12 @@
 
     const { Body, Observer, MakeTime, Equator, Horizon } = window.Astronomy;
 
-    // 지구 관측지 (서울 기본값)
     const OBSERVER_LAT = 37.5665;
     const OBSERVER_LON = 126.9780;
     const OBSERVER_ELEV = 50;
     const SKY_RADIUS = 200;
+    const TRACK_TARGET_FOV = 35;
 
-    // 태양계 주요 천체 + 외행성 + 명왕성(카이퍼 벨트)
     const TARGET_BODIES = [
       { key: 'Sun', label: '태양', body: Body.Sun, color: 0xfacc15, radius: 4.5, category: 'star' },
       { key: 'Moon', label: '달', body: Body.Moon, color: 0xe2e8f0, radius: 3.8, category: 'moon' },
@@ -280,8 +281,7 @@
       { key: 'Pluto', label: '명왕성(KBO)', body: Body.Pluto, color: 0xd8b4fe, radius: 2.3, category: 'kbo' }
     ];
 
-    // 360도 전방위(발 아래 -89.9° ~ 천정 +89.9°) 시점 상태
-    let yawDeg = 180; // 0=북, 90=동, 180=남, 270=서
+    let yawDeg = 180;
     let pitchDeg = 18;
     let yawVel = 0;
     let pitchVel = 0;
@@ -295,6 +295,11 @@
     let selectedBodyKey = null;
     let isTracking = false;
 
+    let sensorEnabled = false;
+    let sensorHasData = false;
+    let sensorYawDeg = 180;
+    let sensorPitchDeg = 18;
+
     const container = document.getElementById('scene-container');
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -307,7 +312,6 @@
     const camera = new THREE.PerspectiveCamera(fovDeg, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.set(0, 0, 0);
 
-    // 지평선(0°) 및 고도 링 가이드
     function createAltitudeRing(altDeg, colorHex, opacity) {
       const altRad = THREE.MathUtils.degToRad(altDeg);
       const ringRadius = SKY_RADIUS * Math.cos(altRad);
@@ -335,7 +339,6 @@
     scene.add(createAltitudeRing(45, 0x64748b, 0.14));
     scene.add(createAltitudeRing(-45, 0x475569, 0.14));
 
-    // 배경 별 필드
     const starCount = 1500;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -363,7 +366,6 @@
       return new THREE.Vector3(x, y, z);
     }
 
-    // 선택 천체 이동 궤적 라인
     const orbitLineGeo = new THREE.BufferGeometry();
     const orbitLineMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
@@ -374,7 +376,107 @@
     orbitLine.visible = false;
     scene.add(orbitLine);
 
-    // 천체 메시(토성 고리 포함) + 터치 히트박스
+    const playBtn = document.getElementById('play-btn');
+    const speedSelect = document.getElementById('speed-select');
+    const sensorBadge = document.getElementById('sensor-badge');
+    const sensorBtn = document.getElementById('sensor-btn');
+
+    function updatePlayButtonLabel() {
+      playBtn.textContent = isPlaying ? `일시정지 (${speedMultiplier}x)` : `재생 (${speedMultiplier}x)`;
+    }
+
+    function updateSensorBadge() {
+      if (!sensorEnabled) {
+        sensorBadge.textContent = '센서 OFF';
+        sensorBadge.classList.remove('active');
+        sensorBtn.textContent = '휴대폰 센서 ON';
+      } else if (sensorHasData) {
+        sensorBadge.textContent = '센서 연동 중';
+        sensorBadge.classList.add('active');
+        sensorBtn.textContent = '휴대폰 센서 OFF';
+      } else {
+        sensorBadge.textContent = '센서 대기';
+        sensorBadge.classList.remove('active');
+        sensorBtn.textContent = '휴대폰 센서 OFF';
+      }
+    }
+
+    function setFov(nextFov) {
+      fovDeg = THREE.MathUtils.clamp(nextFov, 6, 90);
+      camera.fov = fovDeg;
+      camera.updateProjectionMatrix();
+      fovSlider.value = String(Math.round(fovDeg));
+      fovLabel.textContent = `${Math.round(fovDeg)}°`;
+    }
+
+    function handleDeviceOrientation(event) {
+      if (!sensorEnabled) return;
+      if (event.beta === null && event.gamma === null && event.alpha === null) return;
+
+      const screenAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
+        ? window.screen.orientation.angle
+        : (Number(window.orientation) || 0);
+
+      let azimuth = yawDeg;
+      if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
+        azimuth = (event.webkitCompassHeading + screenAngle + 360) % 360;
+      } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
+        azimuth = ((360 - event.alpha) + screenAngle + 360) % 360;
+      }
+
+      const beta = typeof event.beta === 'number' ? event.beta : 90;
+      const altitude = THREE.MathUtils.clamp(beta - 90, -89.9, 89.9);
+
+      sensorYawDeg = azimuth;
+      sensorPitchDeg = altitude;
+      sensorHasData = true;
+      updateSensorBadge();
+
+      if (!isTracking) {
+        yawDeg = sensorYawDeg;
+        pitchDeg = sensorPitchDeg;
+      }
+    }
+
+    async function enableMobileSensor() {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== 'granted') {
+            sensorEnabled = false;
+            updateSensorBadge();
+            return;
+          }
+        }
+        window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+        sensorEnabled = true;
+        updateSensorBadge();
+      } catch (err) {
+        sensorEnabled = false;
+        updateSensorBadge();
+      }
+    }
+
+    function disableMobileSensor() {
+      window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
+      sensorEnabled = false;
+      sensorHasData = false;
+      updateSensorBadge();
+    }
+
+    sensorBtn.addEventListener('click', async () => {
+      if (sensorEnabled) {
+        disableMobileSensor();
+      } else {
+        await enableMobileSensor();
+      }
+    });
+
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (isTouchDevice && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+      enableMobileSensor();
+    }
+
     const bodyMeshes = new Map();
     const pickableMeshes = [];
     const bodyButtonsWrap = document.getElementById('body-buttons');
@@ -416,16 +518,24 @@
       const btn = document.createElement('button');
       btn.textContent = item.label;
       btn.addEventListener('click', () => {
-        selectAndTrackBody(item.key, true);
+        selectAndTrackBody(item.key, true, true, TRACK_TARGET_FOV);
       });
       bodyButtonsWrap.appendChild(btn);
     });
 
-    function selectAndTrackBody(key, enableTracking) {
+    function selectAndTrackBody(key, enableTracking = true, autoPlayMotion = true, targetFov = TRACK_TARGET_FOV) {
       selectedBodyKey = key;
       isTracking = enableTracking;
       yawVel = 0;
       pitchVel = 0;
+
+      if (typeof targetFov === 'number') {
+        setFov(targetFov);
+      }
+      if (autoPlayMotion && !isPlaying) {
+        isPlaying = true;
+        updatePlayButtonLabel();
+      }
       updateTrackingBadges();
       updateCelestialPositions();
     }
@@ -434,13 +544,17 @@
       if (!isTracking) return;
       isTracking = false;
       updateTrackingBadges();
+      if (sensorEnabled && sensorHasData) {
+        yawDeg = sensorYawDeg;
+        pitchDeg = sensorPitchDeg;
+      }
     }
 
     function updateTrackingBadges() {
       const trackBadge = document.getElementById('track-badge');
       const selectedItem = TARGET_BODIES.find((b) => b.key === selectedBodyKey);
       if (isTracking && selectedItem) {
-        trackBadge.textContent = `추적 ON: ${selectedItem.label}`;
+        trackBadge.textContent = `추적 ON: ${selectedItem.label} (${TRACK_TARGET_FOV}°)`;
         trackBadge.classList.add('active');
       } else {
         trackBadge.textContent = '추적 OFF';
@@ -448,7 +562,6 @@
       }
     }
 
-    // 선택된 천체의 관측 시각 기준 앞뒤 12시간 하늘 궤적 계산
     function updateSelectedOrbitLine(item, baseDate) {
       if (!item || !showOrbitPath) {
         orbitLine.visible = false;
@@ -460,7 +573,7 @@
       const windowHours = 12;
 
       for (let i = 0; i <= steps; i++) {
-        const tRatio = i / steps - 0.5; // -0.5 ~ +0.5
+        const tRatio = i / steps - 0.5;
         const sampleDate = new Date(baseDate.getTime() + tRatio * windowHours * 3600 * 1000);
         const sampleTime = MakeTime(sampleDate);
         const equ = Equator(item.body, sampleTime, observer, true, true);
@@ -474,7 +587,6 @@
       orbitLine.visible = true;
     }
 
-    // 날짜/시각 제어
     const dateInput = document.getElementById('date-input');
     const timeInput = document.getElementById('time-input');
 
@@ -499,16 +611,14 @@
     dateInput.addEventListener('change', applyDateAndTimeFromInputs);
     timeInput.addEventListener('change', applyDateAndTimeFromInputs);
 
-    const playBtn = document.getElementById('play-btn');
-    const speedSelect = document.getElementById('speed-select');
     speedSelect.addEventListener('change', () => {
       speedMultiplier = Number(speedSelect.value);
-      playBtn.textContent = isPlaying ? `일시정지 (${speedMultiplier}x)` : `재생 (${speedMultiplier}x)`;
+      updatePlayButtonLabel();
     });
 
     playBtn.addEventListener('click', () => {
       isPlaying = !isPlaying;
-      playBtn.textContent = isPlaying ? `일시정지 (${speedMultiplier}x)` : `재생 (${speedMultiplier}x)`;
+      updatePlayButtonLabel();
     });
 
     document.getElementById('now-btn').addEventListener('click', () => {
@@ -519,13 +629,10 @@
 
     document.getElementById('toggle-track-btn').addEventListener('click', () => {
       if (!selectedBodyKey) {
-        selectedBodyKey = 'Saturn';
+        selectedBodyKey = 'Sun';
       }
-      isTracking = !isTracking;
-      yawVel = 0;
-      pitchVel = 0;
-      updateTrackingBadges();
-      updateCelestialPositions();
+      const nextTracking = !isTracking;
+      selectAndTrackBody(selectedBodyKey, nextTracking, nextTracking, nextTracking ? TRACK_TARGET_FOV : null);
     });
 
     document.getElementById('clear-track-btn').addEventListener('click', () => {
@@ -540,24 +647,14 @@
       updateSelectedOrbitLine(selectedItem, observerDate);
     });
 
-    // 줌(FOV) 제어
     const fovSlider = document.getElementById('fov-slider');
     const fovLabel = document.getElementById('fov-label');
-
-    function setFov(nextFov) {
-      fovDeg = THREE.MathUtils.clamp(nextFov, 6, 90);
-      camera.fov = fovDeg;
-      camera.updateProjectionMatrix();
-      fovSlider.value = String(Math.round(fovDeg));
-      fovLabel.textContent = `${Math.round(fovDeg)}°`;
-    }
 
     fovSlider.addEventListener('input', () => {
       stopTracking();
       setFov(Number(fovSlider.value));
     });
 
-    // 포인터(PC 마우스 + 모바일 멀티터치) 통합 조작 로직
     const raycaster = new THREE.Raycaster();
     const activePointers = new Map();
     let dragMode = 'none';
@@ -629,7 +726,6 @@
           const dYaw = -dx * sensitivity;
           const dPitch = dy * sensitivity;
           yawDeg = (yawDeg + dYaw + 360) % 360;
-          // 지평선 아래(-89.9°)부터 천정(+89.9°)까지 상하 전방위 회전 허용
           pitchDeg = THREE.MathUtils.clamp(pitchDeg + dPitch, -89.9, 89.9);
           yawVel = dYaw;
           pitchVel = dPitch;
@@ -663,15 +759,7 @@
           const hits = raycaster.intersectObjects(pickableMeshes, false);
           if (hits.length > 0) {
             const hitKey = hits[0].object.userData.bodyKey;
-            if (selectedBodyKey === hitKey) {
-              isTracking = !isTracking;
-              yawVel = 0;
-              pitchVel = 0;
-              updateTrackingBadges();
-              updateCelestialPositions();
-            } else {
-              selectAndTrackBody(hitKey, true);
-            }
+            selectAndTrackBody(hitKey, true, true, TRACK_TARGET_FOV);
           }
         }
       } else if (activePointers.size === 1) {
@@ -691,7 +779,6 @@
       setFov(fovDeg + e.deltaY * 0.03);
     }, { passive: false });
 
-    // 천체 좌표 계산 및 추적 시선 갱신
     const observer = new Observer(OBSERVER_LAT, OBSERVER_LON, OBSERVER_ELEV);
     const selectedNameEl = document.getElementById('selected-name');
     const selectedCoordsEl = document.getElementById('selected-coords');
@@ -736,7 +823,7 @@
         }
       } else {
         orbitLine.visible = false;
-        selectedNameEl.textContent = '없음 (하늘 탐색 중)';
+        selectedNameEl.textContent = '없음 (휴대폰 시점 탐색 중)';
         selectedCoordsEl.textContent = '고도: --° · 방위각: --°';
       }
     }
@@ -749,7 +836,6 @@
       lastFrameTime = now;
 
       if (isPlaying) {
-        // 1배속일 때도 움직임을 쉽게 체감할 수 있도록 기본 시각 흐름에 visualBoost 적용
         const effectiveSpeed = speedMultiplier === 1 ? 60 : speedMultiplier;
         observerDate = new Date(observerDate.getTime() + dtSec * 1000 * effectiveSpeed);
         syncInputsFromDate(observerDate);
@@ -757,7 +843,10 @@
       }
 
       if (!isTracking && dragMode === 'none') {
-        if (Math.abs(yawVel) > 0.005 || Math.abs(pitchVel) > 0.005) {
+        if (sensorEnabled && sensorHasData) {
+          yawDeg = sensorYawDeg;
+          pitchDeg = sensorPitchDeg;
+        } else if (Math.abs(yawVel) > 0.005 || Math.abs(pitchVel) > 0.005) {
           yawDeg = (yawDeg + yawVel + 360) % 360;
           pitchDeg = THREE.MathUtils.clamp(pitchDeg + pitchVel, -89.9, 89.9);
           const damping = Math.pow(0.08, dtSec);
@@ -779,6 +868,8 @@
 
     syncInputsFromDate(observerDate);
     updateTrackingBadges();
+    updatePlayButtonLabel();
+    updateSensorBadge();
     updateCelestialPositions();
     requestAnimationFrame(animate);
   </script>
