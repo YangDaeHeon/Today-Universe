@@ -76,31 +76,10 @@
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 7px;
+      gap: 8px;
       font-weight: 700;
       font-size: 14px;
       margin-bottom: 6px;
-    }
-
-    .badge {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.16);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-
-    .badge.active {
-      background: rgba(34, 197, 94, 0.2);
-      color: #86efac;
-      border-color: rgba(34, 197, 94, 0.5);
-    }
-
-    .badge.warn {
-      background: rgba(251, 191, 36, 0.18);
-      color: #fde68a;
-      border-color: rgba(251, 191, 36, 0.45);
     }
 
     .controls-grid {
@@ -355,10 +334,6 @@
     <div class="panel">
       <div class="title-row">
         <span>Today universe.</span>
-        <span class="badge active" id="view-badge">지구 1인칭 · 실시간 활성</span>
-        <span class="badge" id="track-badge">추적 OFF</span>
-        <span class="badge" id="sensor-badge">센서 대기</span>
-        <span class="badge" id="cal-badge">8자 보정 미실행</span>
       </div>
       <div class="controls-grid">
         <label>날짜 <input type="date" id="date-input" /></label>
@@ -395,7 +370,7 @@
     <div class="cal-card">
       <div style="font-weight: 700; font-size: 16px;">8자 궤적 나침반·자이로 축 보정</div>
       <div style="color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.5;">
-        휴대폰을 공중에서 아래 <strong>8자(뫼비우스/마그누스)</strong> 모양으로 여러 바퀴 천천히 회전해 주세요. 상하 틸트(Y)와 방위(X) 축을 정렬합니다.
+        휴대폰을 공중에서 아래 <strong>8자(뫼비우스/마그누스)</strong> 모양으로 여러 바퀴 천천히 회전해 주세요.
       </div>
       <svg class="cal-figure" viewBox="0 0 160 90" fill="none">
         <path
@@ -421,12 +396,12 @@
       <div><strong>선택 천체:</strong> <span id="selected-name">없음 (실시간 하늘 탐색 중)</span></div>
       <div class="coords" id="selected-coords">고도: --° · 방위각: --°</div>
       <div class="controls-grid" style="margin-top: 8px;">
-        <button id="toggle-track-btn" class="primary">추적 켜기 (35°)</button>
+        <button id="toggle-track-btn" class="primary">추적 켜기</button>
         <button id="clear-track-btn" class="stop">추적 끄기</button>
-        <button id="orbit-toggle-btn" class="primary">궤적 표시 ON</button>
+        <button id="orbit-toggle-btn" class="primary">궤적 및 별자리 표시 ON</button>
       </div>
       <div class="help-text">
-        천체 선택: 줌 35° + 자동 추적(줌 조절 시 추적 유지) · 시선 드래그 시 추적 해제 · 핀치/휠: 추가 줌
+        천체 선택: 현재 줌 유지 추적 · 시선 드래그 시 추적 해제 · 핀치/휠: 줌인/줌아웃
       </div>
     </div>
 
@@ -446,7 +421,6 @@
     const OBSERVER_LON = 126.9780;
     const OBSERVER_ELEV = 50;
     const SKY_RADIUS = 200;
-    const TRACK_TARGET_FOV = 35;
 
     const TARGET_BODIES = [
       { key: 'Mercury', label: '수성 (Mercury)', shortName: '수성', body: Body.Mercury, color: 0x94a3b8, radius: 2.2, groupType: 'planet', tag: '태양계 행성' },
@@ -461,23 +435,116 @@
       { key: 'Pluto', label: '명왕성 (Pluto · KBO)', shortName: '명왕성', body: Body.Pluto, color: 0xd8b4fe, radius: 2.3, groupType: 'other', tag: '카이퍼 벨트' }
     ];
 
+    // 주요 별자리(적경 raHours, 적위 decDeg 기준) 점과 연결선 정의
+    const CONSTELLATION_DEFS = [
+      {
+        name: '오리온자리',
+        stars: [
+          { ra: 5.919, dec: 7.407 },   // 0: 베텔게우스
+          { ra: 5.242, dec: -8.202 },  // 1: 리겔
+          { ra: 5.419, dec: 6.350 },   // 2: 벨라트릭스
+          { ra: 5.679, dec: -9.670 },  // 3: 사이프
+          { ra: 5.533, dec: -0.299 },  // 4: 알니탁
+          { ra: 5.603, dec: -1.201 },  // 5: 알닐람
+          { ra: 5.679, dec: -1.943 }   // 6: 민타카
+        ],
+        edges: [[0, 2], [2, 6], [6, 5], [5, 4], [4, 3], [3, 1], [1, 6], [0, 4]]
+      },
+      {
+        name: '큰곰자리',
+        stars: [
+          { ra: 11.062, dec: 61.751 }, // 0: 두베
+          { ra: 11.031, dec: 56.382 }, // 1: 메라크
+          { ra: 11.897, dec: 53.695 }, // 2: 페크다
+          { ra: 12.257, dec: 57.033 }, // 3: 메그레즈
+          { ra: 12.900, dec: 55.960 }, // 4: 알리오스
+          { ra: 13.399, dec: 54.925 }, // 5: 미자르
+          { ra: 13.792, dec: 49.313 }  // 6: 알카이드
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]]
+      },
+      {
+        name: '카시오페이아자리',
+        stars: [
+          { ra: 0.153, dec: 59.150 },  // 0: 카프
+          { ra: 0.675, dec: 56.537 },  // 1: 셰다르
+          { ra: 0.945, dec: 60.717 },  // 2: 감마 카시오페이아
+          { ra: 1.430, dec: 60.235 },  // 3: 루크바
+          { ra: 1.907, dec: 63.670 }   // 4: 세긴
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 4]]
+      },
+      {
+        name: '백조자리',
+        stars: [
+          { ra: 20.690, dec: 45.280 }, // 0: 데네브
+          { ra: 20.370, dec: 40.258 }, // 1: 사드르
+          { ra: 19.512, dec: 27.960 }, // 2: 알비레오
+          { ra: 19.749, dec: 45.131 }, // 3: 델타 백조
+          { ra: 20.770, dec: 33.970 }  // 4: 엡실론 백조
+        ],
+        edges: [[0, 1], [1, 2], [1, 3], [1, 4]]
+      },
+      {
+        name: '거문고자리',
+        stars: [
+          { ra: 18.616, dec: 38.784 }, // 0: 베가
+          { ra: 18.835, dec: 33.363 }, // 1: 셰리아크
+          { ra: 18.982, dec: 32.690 }, // 2: 술라파트
+          { ra: 18.746, dec: 37.605 }, // 3: 엡실론 거문고
+          { ra: 18.908, dec: 36.899 }  // 4: 제타 거문고
+        ],
+        edges: [[0, 3], [0, 4], [3, 4], [3, 1], [4, 2], [1, 2]]
+      },
+      {
+        name: '독수리자리',
+        stars: [
+          { ra: 19.846, dec: 8.868 },  // 0: 알타이르
+          { ra: 19.771, dec: 10.613 }, // 1: 타라제드
+          { ra: 19.929, dec: 6.407 }   // 2: 알샤인
+        ],
+        edges: [[1, 0], [0, 2]]
+      },
+      {
+        name: '황소자리',
+        stars: [
+          { ra: 4.599, dec: 16.509 },  // 0: 알데바란
+          { ra: 4.480, dec: 19.182 },  // 1: 히아데스 북쪽
+          { ra: 4.331, dec: 15.628 },  // 2: 히아데스 남쪽
+          { ra: 5.438, dec: 28.608 },  // 3: 엘나스
+          { ra: 5.627, dec: 21.143 }   // 4: 제타 황소
+        ],
+        edges: [[2, 0], [0, 1], [1, 3], [0, 4]]
+      },
+      {
+        name: '사자자리',
+        stars: [
+          { ra: 10.140, dec: 11.967 }, // 0: 레굴루스
+          { ra: 10.333, dec: 19.842 }, // 1: 알기에바
+          { ra: 11.235, dec: 20.524 }, // 2: 조스마
+          { ra: 11.818, dec: 14.572 }  // 3: 데네볼라
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 0]]
+      }
+    ];
+
     let yawDeg = 180;
     let pitchDeg = 18;
     let yawVel = 0;
     let pitchVel = 0;
     let fovDeg = 65;
 
-    // 2번 개선: 실행 시 실시간(1x) 기본 활성화
+    // 앱 실행 시 실시간(1x 재생) 기본 활성화
     let observerDate = new Date();
     let elapsedCarryMs = 0;
     let isPlaying = true;
     let speedMultiplier = 1;
-    let showOrbitPath = true;
+    let showOrbitAndConstellations = true;
 
     let selectedBodyKey = null;
     let isTracking = false;
 
-    // 1번 개선: 휴대폰 센서 및 8자 축 보정 상태
+    // 휴대폰 센서 및 8자 축 보정 상태
     let sensorEnabled = false;
     let sensorHasData = false;
     let targetSensorYawDeg = 180;
@@ -530,7 +597,8 @@
     scene.add(createAltitudeRing(45, 0x64748b, 0.14));
     scene.add(createAltitudeRing(-45, 0x475569, 0.14));
 
-    const starCount = 1500;
+    // 배경 별 필드
+    const starCount = 1600;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const u = Math.random();
@@ -547,6 +615,63 @@
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.25, sizeAttenuation: false });
     scene.add(new THREE.Points(starGeo, starMat));
 
+    // 은하수(Milky Way) 띠 입자 그룹 (은하 적도면에 분포)
+    const milkyWayGroup = new THREE.Group();
+    const mwCount = 2600;
+    const mwPositions = new Float32Array(mwCount * 3);
+    const mwColors = new Float32Array(mwCount * 3);
+    const mwBaseColor = new THREE.Color(0x93c5fd);
+    const mwWarmColor = new THREE.Color(0xfde68a);
+    const mwTempColor = new THREE.Color();
+
+    // 은하 북극 적도좌표(RA ~ 12h 51.4m, Dec ~ +27.13°) 기반 회전행렬
+    const galPoleRaRad = THREE.MathUtils.degToRad(12.8567 * 15);
+    const galPoleDecRad = THREE.MathUtils.degToRad(27.128);
+    const galPoleVec = new THREE.Vector3(
+      Math.cos(galPoleDecRad) * Math.cos(galPoleRaRad),
+      Math.sin(galPoleDecRad),
+      Math.cos(galPoleDecRad) * Math.sin(galPoleRaRad)
+    ).normalize();
+    const mwAlignQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), galPoleVec);
+
+    for (let i = 0; i < mwCount; i++) {
+      const lon = Math.random() * Math.PI * 2;
+      // 은하 적도 부근으로 밀집
+      const latSpread = (Math.random() - 0.5) * 0.24 + (Math.random() - 0.5) * 0.12;
+      const r = SKY_RADIUS * 1.38;
+
+      const localVec = new THREE.Vector3(
+        r * Math.cos(latSpread) * Math.cos(lon),
+        r * Math.sin(latSpread),
+        r * Math.cos(latSpread) * Math.sin(lon)
+      ).applyQuaternion(mwAlignQuat);
+
+      mwPositions[i * 3] = localVec.x;
+      mwPositions[i * 3 + 1] = localVec.y;
+      mwPositions[i * 3 + 2] = localVec.z;
+
+      const mixRatio = Math.max(0, Math.min(1, 0.5 + 0.5 * Math.sin(lon - 0.8)));
+      mwTempColor.copy(mwBaseColor).lerp(mwWarmColor, mixRatio * 0.45);
+      const brightness = 0.35 + Math.random() * 0.65;
+      mwColors[i * 3] = mwTempColor.r * brightness;
+      mwColors[i * 3 + 1] = mwTempColor.g * brightness;
+      mwColors[i * 3 + 2] = mwTempColor.b * brightness;
+    }
+
+    const mwGeo = new THREE.BufferGeometry();
+    mwGeo.setAttribute('position', new THREE.BufferAttribute(mwPositions, 3));
+    mwGeo.setAttribute('color', new THREE.BufferAttribute(mwColors, 3));
+    const mwMat = new THREE.PointsMaterial({
+      size: 1.55,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.65,
+      sizeAttenuation: false
+    });
+    const milkyWayPoints = new THREE.Points(mwGeo, mwMat);
+    milkyWayGroup.add(milkyWayPoints);
+    scene.add(milkyWayGroup);
+
     function altAzToVector3(altDeg, azDeg, radius = SKY_RADIUS) {
       const alt = THREE.MathUtils.degToRad(altDeg);
       const az = THREE.MathUtils.degToRad(azDeg);
@@ -561,6 +686,7 @@
       return ((toDeg - fromDeg + 540) % 360) - 180;
     }
 
+    // 선택 천체 이동 궤적 라인
     const orbitLineGeo = new THREE.BufferGeometry();
     const orbitLineMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
@@ -571,56 +697,88 @@
     orbitLine.visible = false;
     scene.add(orbitLine);
 
+    // 별자리 점상 및 연결선 그룹
+    const constellationGroup = new THREE.Group();
+    const constellationStarPoints = [];
+    const constellationSegmentPositions = [];
+
+    CONSTELLATION_DEFS.forEach((cDef) => {
+      cDef.stars.forEach((s) => {
+        const decRad = THREE.MathUtils.degToRad(s.dec);
+        const raRad = THREE.MathUtils.degToRad(s.ra * 15);
+        // 적도좌표(RA/Dec) -> 씬 좌표계로 변환 후 관측 시각에 맞춰 회전 갱신
+        const eqVec = new THREE.Vector3(
+          SKY_RADIUS * 1.15 * Math.cos(decRad) * Math.cos(raRad),
+          SKY_RADIUS * 1.15 * Math.sin(decRad),
+          SKY_RADIUS * 1.15 * Math.cos(decRad) * Math.sin(raRad)
+        );
+        constellationStarPoints.push(eqVec);
+      });
+      cDef.edges.forEach(([aIdx, bIdx]) => {
+        const pA = cDef.stars[aIdx];
+        const pB = cDef.stars[bIdx];
+        if (!pA || !pB) return;
+        const decA = THREE.MathUtils.degToRad(pA.dec);
+        const raA = THREE.MathUtils.degToRad(pA.ra * 15);
+        const decB = THREE.MathUtils.degToRad(pB.dec);
+        const raB = THREE.MathUtils.degToRad(pB.ra * 15);
+
+        const vA = new THREE.Vector3(
+          SKY_RADIUS * 1.15 * Math.cos(decA) * Math.cos(raA),
+          SKY_RADIUS * 1.15 * Math.sin(decA),
+          SKY_RADIUS * 1.15 * Math.cos(decA) * Math.sin(raA)
+        );
+        const vB = new THREE.Vector3(
+          SKY_RADIUS * 1.15 * Math.cos(decB) * Math.cos(raB),
+          SKY_RADIUS * 1.15 * Math.sin(decB),
+          SKY_RADIUS * 1.15 * Math.cos(decB) * Math.sin(raB)
+        );
+        constellationSegmentPositions.push(vA, vB);
+      });
+    });
+
+    const cStarsGeo = new THREE.BufferGeometry().setFromPoints(constellationStarPoints);
+    const cStarsMat = new THREE.PointsMaterial({
+      color: 0xfef08a,
+      size: 3.2,
+      transparent: true,
+      opacity: 0.9,
+      sizeAttenuation: false
+    });
+    const cStarsObj = new THREE.Points(cStarsGeo, cStarsMat);
+    constellationGroup.add(cStarsObj);
+
+    const cLinesGeo = new THREE.BufferGeometry().setFromPoints(constellationSegmentPositions);
+    const cLinesMat = new THREE.LineBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.48
+    });
+    const cLinesObj = new THREE.LineSegments(cLinesGeo, cLinesMat);
+    constellationGroup.add(cLinesObj);
+    scene.add(constellationGroup);
+
     const playBtn = document.getElementById('play-btn');
     const speedSelect = document.getElementById('speed-select');
-    const sensorBadge = document.getElementById('sensor-badge');
     const sensorBtn = document.getElementById('sensor-btn');
-    const calBadge = document.getElementById('cal-badge');
     const calBtn = document.getElementById('cal-btn');
     const calModal = document.getElementById('cal-modal');
     const calDot = document.getElementById('cal-dot');
     const calStatusText = document.getElementById('cal-status-text');
     const calProgressFill = document.getElementById('cal-progress-fill');
-    const viewBadge = document.getElementById('view-badge');
+    const orbitAndConstToggleBtn = document.getElementById('orbit-toggle-btn');
 
     function updatePlayButtonLabel() {
       playBtn.textContent = isPlaying ? `일시정지 (${speedMultiplier}x)` : `재생 (${speedMultiplier}x)`;
-      if (isPlaying) {
-        viewBadge.textContent = `지구 1인칭 · 실시간 (${speedMultiplier}x)`;
-        viewBadge.classList.add('active');
-      } else {
-        viewBadge.textContent = '지구 1인칭 · 일시정지';
-        viewBadge.classList.remove('active');
-      }
     }
 
-    function updateSensorBadge() {
-      if (!sensorEnabled) {
-        sensorBadge.textContent = '센서 OFF';
-        sensorBadge.classList.remove('active');
-        sensorBtn.textContent = '휴대폰 센서 ON';
-      } else if (sensorHasData) {
-        sensorBadge.textContent = '센서 연동 중';
-        sensorBadge.classList.add('active');
-        sensorBtn.textContent = '휴대폰 센서 OFF';
-      } else {
-        sensorBadge.textContent = '센서 대기';
-        sensorBadge.classList.remove('active');
-        sensorBtn.textContent = '휴대폰 센서 OFF';
-      }
-    }
-
-    function updateCalibrationBadge(calibratedDone = false) {
-      if (isCalibrating) {
-        calBadge.textContent = '8자 보정 진행 중';
-        calBadge.className = 'badge warn';
-      } else if (calibratedDone) {
-        calBadge.textContent = '8자 보정 완료';
-        calBadge.className = 'badge active';
-      } else {
-        calBadge.textContent = '8자 보정 미실행';
-        calBadge.className = 'badge';
-      }
+    function updateOrbitAndConstellationButtonLabel() {
+      orbitAndConstToggleBtn.textContent = showOrbitAndConstellations
+        ? '궤적 및 별자리 표시 ON'
+        : '궤적 및 별자리 표시 OFF';
+      constellationGroup.visible = showOrbitAndConstellations;
+      const selectedItem = TARGET_BODIES.find((b) => b.key === selectedBodyKey);
+      updateSelectedOrbitLine(selectedItem, observerDate);
     }
 
     function setFov(nextFov) {
@@ -631,44 +789,31 @@
       fovLabel.textContent = `${Math.round(fovDeg)}°`;
     }
 
+    // 휴대폰 앞뒤 기울기(beta) 시 좌우로 회전하던 축 간섭을 분리한 고도·방위각 변환
     const deg2rad = THREE.MathUtils.degToRad;
     const rad2deg = THREE.MathUtils.radToDeg;
-    const eulerDevice = new THREE.Euler();
-    const quatDevice = new THREE.Quaternion();
-    const quatScreen = new THREE.Quaternion();
-    // 휴대폰 화면 상단을 하늘로 들어 올릴 때 고도(+Y)가 증가하도록 변환
-    const quatPhoneToSky = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
-    const vecForward = new THREE.Vector3();
-    const zAxis = new THREE.Vector3(0, 0, 1);
 
     function handleDeviceOrientation(event) {
       if (!sensorEnabled) return;
       if (event.beta === null || event.gamma === null) return;
 
-      const alphaRad = deg2rad(typeof event.alpha === 'number' && !Number.isNaN(event.alpha) ? event.alpha : 0);
-      const betaRad = deg2rad(event.beta);
-      const gammaRad = deg2rad(event.gamma);
-
       const screenAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
         ? window.screen.orientation.angle
         : (Number(window.orientation) || 0);
-      const orientRad = deg2rad(screenAngle);
 
-      eulerDevice.set(betaRad, alphaRad, -gammaRad, 'YXZ');
-      quatDevice.setFromEuler(eulerDevice);
-      quatScreen.setFromAxisAngle(zAxis, -orientRad);
-
-      vecForward.set(0, 0, -1).applyQuaternion(quatDevice).applyQuaternion(quatScreen).applyQuaternion(quatPhoneToSky);
-
-      const horizLen = Math.hypot(vecForward.x, vecForward.z);
-      const rawAltDeg = rad2deg(Math.atan2(vecForward.y, horizLen));
-
+      // 방위각(좌우/X): 나침반 기준 방위각만 반영하고 앞뒤 기울기(beta)는 섞지 않음
       let rawAzDeg;
       if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
         rawAzDeg = (event.webkitCompassHeading + screenAngle + 360) % 360;
+      } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
+        rawAzDeg = ((360 - event.alpha) + screenAngle + 360) % 360;
       } else {
-        rawAzDeg = (rad2deg(Math.atan2(vecForward.x, -vecForward.z)) + 360) % 360;
+        rawAzDeg = yawDeg;
       }
+
+      // 고도(상하/Y): 폰을 하늘 쪽으로 들어 올리면 beta가 90°에서 커지며 +고도 방향으로 상승
+      const beta = event.beta;
+      const rawAltDeg = THREE.MathUtils.clamp(beta - 90, -89.9, 89.9);
 
       if (Number.isFinite(rawAzDeg) && Number.isFinite(rawAltDeg)) {
         if (isCalibrating) {
@@ -679,7 +824,6 @@
         targetSensorYawDeg = (rawAzDeg + compassYawOffsetDeg + 360) % 360;
         targetSensorPitchDeg = THREE.MathUtils.clamp(rawAltDeg + pitchAxisOffsetDeg, -89.9, 89.9);
         sensorHasData = true;
-        updateSensorBadge();
       }
     }
 
@@ -689,16 +833,14 @@
           const perm = await DeviceOrientationEvent.requestPermission();
           if (perm !== 'granted') {
             sensorEnabled = false;
-            updateSensorBadge();
             return;
           }
         }
         window.addEventListener('deviceorientation', handleDeviceOrientation, true);
         sensorEnabled = true;
-        updateSensorBadge();
+        sensorBtn.textContent = '휴대폰 센서 OFF';
       } catch (err) {
         sensorEnabled = false;
-        updateSensorBadge();
       }
     }
 
@@ -706,7 +848,7 @@
       window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
       sensorEnabled = false;
       sensorHasData = false;
-      updateSensorBadge();
+      sensorBtn.textContent = '휴대폰 센서 ON';
     }
 
     sensorBtn.addEventListener('click', async () => {
@@ -733,7 +875,6 @@
       calPitchSamples.length = 0;
       calStatusText.textContent = '8자 모양으로 여러 바퀴 회전해 주세요...';
       calProgressFill.style.width = '0%';
-      updateCalibrationBadge(false);
       calModal.classList.add('open');
     }
 
@@ -755,18 +896,14 @@
         const meanPitchDeg = calPitchSamples.reduce((a, b) => a + b, 0) / calPitchSamples.length;
         pitchAxisOffsetDeg = THREE.MathUtils.clamp(pitchDeg - meanPitchDeg, -45, 45);
       }
-
-      updateCalibrationBadge(true);
     }
 
     calBtn.addEventListener('click', startFigureEightCalibration);
     document.getElementById('cal-cancel-btn').addEventListener('click', () => {
       isCalibrating = false;
       calModal.classList.remove('open');
-      updateCalibrationBadge(false);
     });
 
-    // 3번 개선: 검색창 + 태양계 행성 우선 추천
     const searchInput = document.getElementById('body-search-input');
     const searchDropdown = document.getElementById('search-dropdown');
     const clearSearchBtn = document.getElementById('clear-search-btn');
@@ -819,7 +956,8 @@
         btn.addEventListener('click', () => {
           searchInput.value = item.shortName;
           searchDropdown.classList.remove('open');
-          selectAndTrackBody(item.key, true, true, TRACK_TARGET_FOV);
+          // 현재 줌(FOV) 유지한 채 추적 시작
+          selectAndTrackBody(item.key, true, true, null);
         });
         searchDropdown.appendChild(btn);
       });
@@ -886,7 +1024,7 @@
       pickableMeshes.push(hitMesh);
     });
 
-    function selectAndTrackBody(key, enableTracking = true, autoPlayMotion = true, targetFov = TRACK_TARGET_FOV) {
+    function selectAndTrackBody(key, enableTracking = true, autoPlayMotion = true, targetFov = null) {
       selectedBodyKey = key;
       isTracking = enableTracking;
       yawVel = 0;
@@ -900,30 +1038,16 @@
         elapsedCarryMs = 0;
         updatePlayButtonLabel();
       }
-      updateTrackingBadges();
       updateCelestialPositions();
     }
 
     function stopTracking() {
       if (!isTracking) return;
       isTracking = false;
-      updateTrackingBadges();
-    }
-
-    function updateTrackingBadges() {
-      const trackBadge = document.getElementById('track-badge');
-      const selectedItem = TARGET_BODIES.find((b) => b.key === selectedBodyKey);
-      if (isTracking && selectedItem) {
-        trackBadge.textContent = `추적 ON: ${selectedItem.shortName} (${Math.round(fovDeg)}°)`;
-        trackBadge.classList.add('active');
-      } else {
-        trackBadge.textContent = '추적 OFF';
-        trackBadge.classList.remove('active');
-      }
     }
 
     function updateSelectedOrbitLine(item, baseDate) {
-      if (!item || !showOrbitPath) {
+      if (!item || !showOrbitAndConstellations) {
         orbitLine.visible = false;
         return;
       }
@@ -995,28 +1119,23 @@
         selectedBodyKey = 'Jupiter';
       }
       const nextTracking = !isTracking;
-      selectAndTrackBody(selectedBodyKey, nextTracking, nextTracking, nextTracking ? TRACK_TARGET_FOV : null);
+      selectAndTrackBody(selectedBodyKey, nextTracking, nextTracking, null);
     });
 
     document.getElementById('clear-track-btn').addEventListener('click', () => {
       stopTracking();
     });
 
-    const orbitToggleBtn = document.getElementById('orbit-toggle-btn');
-    orbitToggleBtn.addEventListener('click', () => {
-      showOrbitPath = !showOrbitPath;
-      orbitToggleBtn.textContent = showOrbitPath ? '궤적 표시 ON' : '궤적 표시 OFF';
-      const selectedItem = TARGET_BODIES.find((b) => b.key === selectedBodyKey);
-      updateSelectedOrbitLine(selectedItem, observerDate);
+    orbitAndConstToggleBtn.addEventListener('click', () => {
+      showOrbitAndConstellations = !showOrbitAndConstellations;
+      updateOrbitAndConstellationButtonLabel();
     });
 
-    // 4번 개선: 추적 중 슬라이더·휠·핀치로 줌을 조절해도 추적을 끊지 않고 유지
     const fovSlider = document.getElementById('fov-slider');
     const fovLabel = document.getElementById('fov-label');
 
     fovSlider.addEventListener('input', () => {
       setFov(Number(fovSlider.value));
-      updateTrackingBadges();
     });
 
     const raycaster = new THREE.Raycaster();
@@ -1043,7 +1162,6 @@
         didTapCandidate = (e.button === 0);
         movedTotal = 0;
         lastSinglePos = { x: e.clientX, y: e.clientY };
-        // 줌 전용 드래그(우클릭/Shift)는 추적을 유지하고, 시선 회전 드래그만 추적 해제
         dragMode = (e.button === 2 || e.shiftKey) ? 'zoom' : 'look';
         if (dragMode === 'look') {
           stopTracking();
@@ -1052,7 +1170,6 @@
         pitchVel = 0;
         container.classList.add('dragging');
       } else if (activePointers.size >= 2) {
-        // 두 손가락 핀치 줌은 추적을 유지한 채 줌만 변경
         didTapCandidate = false;
         dragMode = 'pinch';
         yawVel = 0;
@@ -1071,7 +1188,6 @@
         if (lastPinchDist && dist && dist > 1) {
           const ratio = lastPinchDist / dist;
           setFov(fovDeg * ratio);
-          updateTrackingBadges();
         }
         lastPinchDist = dist;
         return;
@@ -1092,7 +1208,6 @@
 
         if (dragMode === 'zoom') {
           setFov(fovDeg + dy * 0.22);
-          updateTrackingBadges();
         } else {
           const zoomScale = THREE.MathUtils.clamp(fovDeg / 65, 0.14, 1.2);
           const sensitivity = 0.22 * zoomScale;
@@ -1136,7 +1251,8 @@
             if (hitMeta) {
               searchInput.value = hitMeta.shortName;
             }
-            selectAndTrackBody(hitKey, true, true, TRACK_TARGET_FOV);
+            // 기존 줌(FOV)을 리셋하지 않고 현재 줌인/줌아웃 상태 그대로 추적
+            selectAndTrackBody(hitKey, true, true, null);
           }
         }
       } else if (activePointers.size === 1) {
@@ -1150,11 +1266,9 @@
     container.addEventListener('pointerup', handlePointerRelease);
     container.addEventListener('pointercancel', handlePointerRelease);
 
-    // 휠 줌 시에도 추적 상태 유지
     container.addEventListener('wheel', (e) => {
       e.preventDefault();
       setFov(fovDeg + e.deltaY * 0.03);
-      updateTrackingBadges();
     }, { passive: false });
 
     const observer = new Observer(OBSERVER_LAT, OBSERVER_LON, OBSERVER_ELEV);
@@ -1162,8 +1276,24 @@
     const selectedCoordsEl = document.getElementById('selected-coords');
     const computedCoords = new Map();
 
+    // 관측 시각/위치에 맞춰 별자리 및 은하수 일주 회전 갱신
+    function updateSkySphereRotation(astroTime) {
+      const refEqu = Equator(Body.Sun, astroTime, observer, true, true);
+      const refHor = Horizon(astroTime, observer, refEqu.ra, refEqu.dec, 'normal');
+      const v1 = new THREE.Vector3(
+        Math.cos(deg2rad(refEqu.dec)) * Math.cos(deg2rad(refEqu.ra * 15)),
+        Math.sin(deg2rad(refEqu.dec)),
+        Math.cos(deg2rad(refEqu.dec)) * Math.sin(deg2rad(refEqu.ra * 15))
+      ).normalize();
+      const v2 = altAzToVector3(refHor.altitude, refHor.azimuth, 1).normalize();
+      const skyQuat = new THREE.Quaternion().setFromUnitVectors(v1, v2);
+      constellationGroup.quaternion.copy(skyQuat);
+      milkyWayGroup.quaternion.copy(skyQuat);
+    }
+
     function updateCelestialPositions() {
       const astroTime = MakeTime(observerDate);
+      updateSkySphereRotation(astroTime);
 
       TARGET_BODIES.forEach((item) => {
         const equ = Equator(item.body, astroTime, observer, true, true);
@@ -1276,10 +1406,8 @@
     });
 
     syncInputsFromDate(observerDate);
-    updateTrackingBadges();
     updatePlayButtonLabel();
-    updateSensorBadge();
-    updateCalibrationBadge(false);
+    updateOrbitAndConstellationButtonLabel();
     renderSearchSuggestions('');
     updateCelestialPositions();
     requestAnimationFrame(animate);
