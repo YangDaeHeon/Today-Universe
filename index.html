@@ -48,7 +48,6 @@
       cursor: grabbing;
     }
 
-    /* 별자리 라벨 오버레이 */
     #constellation-labels {
       position: fixed;
       inset: 0;
@@ -435,7 +434,7 @@
         <button id="orbit-toggle-btn" class="primary">궤적 및 별자리 표시 ON</button>
       </div>
       <div class="help-text">
-        위성·에리스·카론은 선택 시 궤적 표시 · 별자리 선/라벨 OFF 시에도 별은 유지 · 줌 유지 추적
+        드래그 감도 0.12 · 위성 실제 행성 비례 반영 · 위성/에리스/카론 선택 시 궤적 표시
       </div>
     </div>
 
@@ -456,14 +455,12 @@
     const OBSERVER_ELEV = 50;
     const SKY_RADIUS = 200;
 
-    // 궤도 매개변수(J2000 기준 평균궤도 요소 근사)로 명명된 위성 및 에리스·카론 위치 계산
     function getKeplerianState(dateObj, elements) {
       const daysSinceJ2000 = (dateObj.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
       const nDegPerDay = 360 / elements.periodDays;
       const M = THREE.MathUtils.degToRad((elements.meanAnomaly0Deg + nDegPerDay * daysSinceJ2000) % 360);
       const e = elements.eccentricity;
 
-      // 케플러 방정식 E - e*sin(E) = M 풀이
       let E = M;
       for (let i = 0; i < 6; i++) {
         E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
@@ -494,7 +491,6 @@
         (sinw * sini) * xOrb +
         (cosw * sini) * yOrb;
 
-      // 황도좌표 -> 적도좌표 변환(경사각 ~23.439°)
       const eps = THREE.MathUtils.degToRad(23.439291);
       const xEq = xEcl;
       const yEq = yEcl * Math.cos(eps) - zEcl * Math.sin(eps);
@@ -514,17 +510,13 @@
       };
     }
 
-    // 널리 알려진 명명된 위성(식별번호 위성 제외) + 에리스·카론 정의
     const NAMED_MOON_AND_KBO_ELEMENTS = {
-      // 화성 위성
       Phobos: { host: 'Mars', aAU: 0.0000627, eccentricity: 0.0151, incDeg: 1.09, ascNodeDeg: 47.0, argPeriDeg: 150.0, periodDays: 0.3189, meanAnomaly0Deg: 35.0 },
       Deimos: { host: 'Mars', aAU: 0.0001568, eccentricity: 0.0003, incDeg: 0.93, ascNodeDeg: 316.0, argPeriDeg: 250.0, periodDays: 1.2624, meanAnomaly0Deg: 120.0 },
-      // 목성 갈릴레이 위성 4개
       Io: { host: 'Jupiter', aAU: 0.00282, eccentricity: 0.0041, incDeg: 0.05, ascNodeDeg: 100.5, argPeriDeg: 84.1, periodDays: 1.7691, meanAnomaly0Deg: 200.0 },
       Europa: { host: 'Jupiter', aAU: 0.00449, eccentricity: 0.009, incDeg: 0.47, ascNodeDeg: 219.1, argPeriDeg: 88.9, periodDays: 3.5512, meanAnomaly0Deg: 45.0 },
       Ganymede: { host: 'Jupiter', aAU: 0.00716, eccentricity: 0.0013, incDeg: 0.2, ascNodeDeg: 63.6, argPeriDeg: 192.4, periodDays: 7.1546, meanAnomaly0Deg: 310.0 },
       Callisto: { host: 'Jupiter', aAU: 0.01259, eccentricity: 0.0074, incDeg: 0.19, ascNodeDeg: 298.8, argPeriDeg: 52.6, periodDays: 16.689, meanAnomaly0Deg: 80.0 },
-      // 토성 주요 위성
       Titan: { host: 'Saturn', aAU: 0.00817, eccentricity: 0.0288, incDeg: 0.35, ascNodeDeg: 28.1, argPeriDeg: 180.5, periodDays: 15.945, meanAnomaly0Deg: 140.0 },
       Enceladus: { host: 'Saturn', aAU: 0.00159, eccentricity: 0.0047, incDeg: 0.02, ascNodeDeg: 168.0, argPeriDeg: 120.0, periodDays: 1.3702, meanAnomaly0Deg: 25.0 },
       Mimas: { host: 'Saturn', aAU: 0.00124, eccentricity: 0.0202, incDeg: 1.57, ascNodeDeg: 173.0, argPeriDeg: 330.0, periodDays: 0.9424, meanAnomaly0Deg: 190.0 },
@@ -532,22 +524,18 @@
       Iapetus: { host: 'Saturn', aAU: 0.02381, eccentricity: 0.0283, incDeg: 15.47, ascNodeDeg: 143.0, argPeriDeg: 270.0, periodDays: 79.3215, meanAnomaly0Deg: 260.0 },
       Dione: { host: 'Saturn', aAU: 0.00252, eccentricity: 0.0022, incDeg: 0.02, ascNodeDeg: 168.0, argPeriDeg: 150.0, periodDays: 2.7369, meanAnomaly0Deg: 110.0 },
       Tethys: { host: 'Saturn', aAU: 0.00197, eccentricity: 0.0001, incDeg: 1.12, ascNodeDeg: 168.0, argPeriDeg: 210.0, periodDays: 1.8878, meanAnomaly0Deg: 330.0 },
-      // 천왕성 주요 위성
       Titania: { host: 'Uranus', aAU: 0.00291, eccentricity: 0.0011, incDeg: 0.34, ascNodeDeg: 167.0, argPeriDeg: 280.0, periodDays: 8.7059, meanAnomaly0Deg: 60.0 },
       Oberon: { host: 'Uranus', aAU: 0.0039, eccentricity: 0.0014, incDeg: 0.06, ascNodeDeg: 167.0, argPeriDeg: 105.0, periodDays: 13.4632, meanAnomaly0Deg: 220.0 },
       Miranda: { host: 'Uranus', aAU: 0.00087, eccentricity: 0.0013, incDeg: 4.23, ascNodeDeg: 167.0, argPeriDeg: 70.0, periodDays: 1.4135, meanAnomaly0Deg: 15.0 },
       Ariel: { host: 'Uranus', aAU: 0.00128, eccentricity: 0.0012, incDeg: 0.26, ascNodeDeg: 167.0, argPeriDeg: 114.0, periodDays: 2.5204, meanAnomaly0Deg: 170.0 },
       Umbriel: { host: 'Uranus', aAU: 0.00178, eccentricity: 0.0039, incDeg: 0.13, ascNodeDeg: 167.0, argPeriDeg: 83.0, periodDays: 4.1442, meanAnomaly0Deg: 295.0 },
-      // 해왕성 주요 위성
       Triton: { host: 'Neptune', aAU: 0.00237, eccentricity: 0.000016, incDeg: 156.8, ascNodeDeg: 185.0, argPeriDeg: 210.0, periodDays: -5.8769, meanAnomaly0Deg: 95.0 },
-      // 명왕성 위성 카론
       Charon: { host: 'Pluto', aAU: 0.000131, eccentricity: 0.0002, incDeg: 0.08, ascNodeDeg: 223.0, argPeriDeg: 180.0, periodDays: 6.3872, meanAnomaly0Deg: 155.0 },
-      // 에리스(태양 중심 외곽 왜행성)
       Eris: { host: null, aAU: 67.8, eccentricity: 0.4406, incDeg: 44.04, ascNodeDeg: 35.87, argPeriDeg: 151.64, periodDays: 204199.0, meanAnomaly0Deg: 204.0 }
     };
 
+    // 3번 반영: 위성 크기를 모행성/행성 대비 실제 규모에 맞춘 비례 값으로 축소 조정
     const TARGET_BODIES = [
-      // 태양계 행성(우선 추천)
       { key: 'Mercury', label: '수성 (Mercury)', shortName: '수성', body: Body.Mercury, color: 0x94a3b8, radius: 2.2, groupType: 'planet', tag: '태양계 행성' },
       { key: 'Venus', label: '금성 (Venus)', shortName: '금성', body: Body.Venus, color: 0xfef08a, radius: 2.8, groupType: 'planet', tag: '태양계 행성' },
       { key: 'Mars', label: '화성 (Mars)', shortName: '화성', body: Body.Mars, color: 0xf87171, radius: 2.6, groupType: 'planet', tag: '태양계 행성' },
@@ -556,43 +544,42 @@
       { key: 'Uranus', label: '천왕성 (Uranus)', shortName: '천왕성', body: Body.Uranus, color: 0x67e8f9, radius: 2.9, groupType: 'planet', tag: '태양계 행성' },
       { key: 'Neptune', label: '해왕성 (Neptune)', shortName: '해왕성', body: Body.Neptune, color: 0x60a5fa, radius: 2.9, groupType: 'planet', tag: '태양계 행성' },
 
-      // 태양·달·왜행성(명왕성·에리스)
       { key: 'Sun', label: '태양 (Sun)', shortName: '태양', body: Body.Sun, color: 0xfacc15, radius: 4.5, groupType: 'other', tag: '항성' },
-      { key: 'Moon', label: '달 (Moon)', shortName: '달', body: Body.Moon, color: 0xe2e8f0, radius: 3.8, groupType: 'other', tag: '위성' },
-      { key: 'Pluto', label: '명왕성 (Pluto)', shortName: '명왕성', body: Body.Pluto, color: 0xd8b4fe, radius: 2.3, groupType: 'other', tag: '왜행성·KBO' },
-      { key: 'Eris', label: '에리스 (Eris)', shortName: '에리스', keplerKey: 'Eris', color: 0xf472b6, radius: 2.3, groupType: 'other', tag: '왜행성·KBO' },
+      { key: 'Moon', label: '달 (Moon)', shortName: '달', body: Body.Moon, color: 0xe2e8f0, radius: 1.5, groupType: 'other', tag: '위성' },
+      { key: 'Pluto', label: '명왕성 (Pluto)', shortName: '명왕성', body: Body.Pluto, color: 0xd8b4fe, radius: 1.3, groupType: 'other', tag: '왜행성·KBO' },
+      { key: 'Eris', label: '에리스 (Eris)', shortName: '에리스', keplerKey: 'Eris', color: 0xf472b6, radius: 1.3, groupType: 'other', tag: '왜행성·KBO' },
 
-      // 화성 위성
-      { key: 'Phobos', label: '포보스 (화성 위성)', shortName: '포보스', keplerKey: 'Phobos', color: 0xfca5a5, radius: 1.5, groupType: 'moon', tag: '화성 위성' },
-      { key: 'Deimos', label: '데이모스 (화성 위성)', shortName: '데이모스', keplerKey: 'Deimos', color: 0xfecaca, radius: 1.4, groupType: 'moon', tag: '화성 위성' },
+      // 화성 위성 (화성 반경 2.6 기준 초소형 비례)
+      { key: 'Phobos', label: '포보스 (화성 위성)', shortName: '포보스', keplerKey: 'Phobos', color: 0xfca5a5, radius: 0.42, hitRadius: 1.3, groupType: 'moon', tag: '화성 위성' },
+      { key: 'Deimos', label: '데이모스 (화성 위성)', shortName: '데이모스', keplerKey: 'Deimos', color: 0xfecaca, radius: 0.36, hitRadius: 1.3, groupType: 'moon', tag: '화성 위성' },
 
-      // 목성 갈릴레이 위성 4개
-      { key: 'Io', label: '이오 (목성 위성)', shortName: '이오', keplerKey: 'Io', color: 0xfef08a, radius: 1.7, groupType: 'moon', tag: '목성 위성' },
-      { key: 'Europa', label: '유로파 (목성 위성)', shortName: '유로파', keplerKey: 'Europa', color: 0xbae6fd, radius: 1.7, groupType: 'moon', tag: '목성 위성' },
-      { key: 'Ganymede', label: '가니메데 (목성 위성)', shortName: '가니메데', keplerKey: 'Ganymede', color: 0xcbd5e1, radius: 1.9, groupType: 'moon', tag: '목성 위성' },
-      { key: 'Callisto', label: '칼리스토 (목성 위성)', shortName: '칼리스토', keplerKey: 'Callisto', color: 0x9ca3af, radius: 1.8, groupType: 'moon', tag: '목성 위성' },
+      // 목성 갈릴레이 위성 4개 (목성 반경 3.6 기준 비례)
+      { key: 'Io', label: '이오 (목성 위성)', shortName: '이오', keplerKey: 'Io', color: 0xfef08a, radius: 0.56, hitRadius: 1.4, groupType: 'moon', tag: '목성 위성' },
+      { key: 'Europa', label: '유로파 (목성 위성)', shortName: '유로파', keplerKey: 'Europa', color: 0xbae6fd, radius: 0.50, hitRadius: 1.4, groupType: 'moon', tag: '목성 위성' },
+      { key: 'Ganymede', label: '가니메데 (목성 위성)', shortName: '가니메데', keplerKey: 'Ganymede', color: 0xcbd5e1, radius: 0.78, hitRadius: 1.5, groupType: 'moon', tag: '목성 위성' },
+      { key: 'Callisto', label: '칼리스토 (목성 위성)', shortName: '칼리스토', keplerKey: 'Callisto', color: 0x9ca3af, radius: 0.72, hitRadius: 1.5, groupType: 'moon', tag: '목성 위성' },
 
-      // 토성 주요 위성
-      { key: 'Titan', label: '타이탄 (토성 위성)', shortName: '타이탄', keplerKey: 'Titan', color: 0xfbbf24, radius: 1.9, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Enceladus', label: '엔셀라두스 (토성 위성)', shortName: '엔셀라두스', keplerKey: 'Enceladus', color: 0xe0f2fe, radius: 1.5, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Mimas', label: '미마스 (토성 위성)', shortName: '미마스', keplerKey: 'Mimas', color: 0xe5e7eb, radius: 1.4, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Rhea', label: '레아 (토성 위성)', shortName: '레아', keplerKey: 'Rhea', color: 0xd1d5db, radius: 1.6, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Iapetus', label: '이아페투스 (토성 위성)', shortName: '이아페투스', keplerKey: 'Iapetus', color: 0xd6d3d1, radius: 1.6, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Dione', label: '디오네 (토성 위성)', shortName: '디오네', keplerKey: 'Dione', color: 0xf3f4f6, radius: 1.5, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Tethys', label: '테티스 (토성 위성)', shortName: '테티스', keplerKey: 'Tethys', color: 0xf9fafb, radius: 1.5, groupType: 'moon', tag: '토성 위성' },
+      // 토성 주요 위성 (토성 반경 3.3 기준 비례)
+      { key: 'Titan', label: '타이탄 (토성 위성)', shortName: '타이탄', keplerKey: 'Titan', color: 0xfbbf24, radius: 0.76, hitRadius: 1.5, groupType: 'moon', tag: '토성 위성' },
+      { key: 'Enceladus', label: '엔셀라두스 (토성 위성)', shortName: '엔셀라두스', keplerKey: 'Enceladus', color: 0xe0f2fe, radius: 0.44, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성' },
+      { key: 'Mimas', label: '미마스 (토성 위성)', shortName: '미마스', keplerKey: 'Mimas', color: 0xe5e7eb, radius: 0.40, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성' },
+      { key: 'Rhea', label: '레아 (토성 위성)', shortName: '레아', keplerKey: 'Rhea', color: 0xd1d5db, radius: 0.52, hitRadius: 1.4, groupType: 'moon', tag: '토성 위성' },
+      { key: 'Iapetus', label: '이아페투스 (토성 위성)', shortName: '이아페투스', keplerKey: 'Iapetus', color: 0xd6d3d1, radius: 0.50, hitRadius: 1.4, groupType: 'moon', tag: '토성 위성' },
+      { key: 'Dione', label: '디오네 (토성 위성)', shortName: '디오네', keplerKey: 'Dione', color: 0xf3f4f6, radius: 0.46, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성' },
+      { key: 'Tethys', label: '테티스 (토성 위성)', shortName: '테티스', keplerKey: 'Tethys', color: 0xf9fafb, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성' },
 
-      // 천왕성 주요 위성
-      { key: 'Titania', label: '티타니아 (천왕성 위성)', shortName: '티타니아', keplerKey: 'Titania', color: 0x99f6e4, radius: 1.6, groupType: 'moon', tag: '천왕성 위성' },
-      { key: 'Oberon', label: '오베론 (천왕성 위성)', shortName: '오베론', keplerKey: 'Oberon', color: 0xa5f3fc, radius: 1.6, groupType: 'moon', tag: '천왕성 위성' },
-      { key: 'Miranda', label: '미란다 (천왕성 위성)', shortName: '미란다', keplerKey: 'Miranda', color: 0xcffafe, radius: 1.4, groupType: 'moon', tag: '천왕성 위성' },
-      { key: 'Ariel', label: '아리엘 (천왕성 위성)', shortName: '아리엘', keplerKey: 'Ariel', color: 0xbae6fd, radius: 1.5, groupType: 'moon', tag: '천왕성 위성' },
-      { key: 'Umbriel', label: '움브리엘 (천왕성 위성)', shortName: '움브리엘', keplerKey: 'Umbriel', color: 0x94a3b8, radius: 1.5, groupType: 'moon', tag: '천왕성 위성' },
+      // 천왕성 주요 위성 (천왕성 반경 2.9 기준 비례)
+      { key: 'Titania', label: '티타니아 (천왕성 위성)', shortName: '티타니아', keplerKey: 'Titania', color: 0x99f6e4, radius: 0.54, hitRadius: 1.4, groupType: 'moon', tag: '천왕성 위성' },
+      { key: 'Oberon', label: '오베론 (천왕성 위성)', shortName: '오베론', keplerKey: 'Oberon', color: 0xa5f3fc, radius: 0.52, hitRadius: 1.4, groupType: 'moon', tag: '천왕성 위성' },
+      { key: 'Miranda', label: '미란다 (천왕성 위성)', shortName: '미란다', keplerKey: 'Miranda', color: 0xcffafe, radius: 0.40, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성' },
+      { key: 'Ariel', label: '아리엘 (천왕성 위성)', shortName: '아리엘', keplerKey: 'Ariel', color: 0xbae6fd, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성' },
+      { key: 'Umbriel', label: '움브리엘 (천왕성 위성)', shortName: '움브리엘', keplerKey: 'Umbriel', color: 0x94a3b8, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성' },
 
-      // 해왕성 주요 위성
-      { key: 'Triton', label: '트리톤 (해왕성 위성)', shortName: '트리톤', keplerKey: 'Triton', color: 0x93c5fd, radius: 1.7, groupType: 'moon', tag: '해왕성 위성' },
+      // 해왕성 주요 위성 (해왕성 반경 2.9 기준 비례)
+      { key: 'Triton', label: '트리톤 (해왕성 위성)', shortName: '트리톤', keplerKey: 'Triton', color: 0x93c5fd, radius: 0.62, hitRadius: 1.4, groupType: 'moon', tag: '해왕성 위성' },
 
       // 명왕성 위성 카론
-      { key: 'Charon', label: '카론 (명왕성 위성)', shortName: '카론', keplerKey: 'Charon', color: 0xc4b5fd, radius: 1.6, groupType: 'moon', tag: '명왕성 위성' }
+      { key: 'Charon', label: '카론 (명왕성 위성)', shortName: '카론', keplerKey: 'Charon', color: 0xc4b5fd, radius: 0.65, hitRadius: 1.4, groupType: 'moon', tag: '명왕성 위성' }
     ];
 
     const CONSTELLATION_DEFS = [
@@ -703,11 +690,13 @@
     let selectedConstellation = null;
     let isTracking = false;
 
+    // 2번 반영: 센서 방위각(좌우 회전) 안정화 상태
     let sensorEnabled = false;
     let sensorHasData = false;
     let targetSensorYawDeg = 180;
     let targetSensorPitchDeg = 18;
-    let hasStableAzimuth = false;
+    let lastRawAlphaDeg = null;
+    let relativeYawAccumDeg = null;
 
     let compassYawOffsetDeg = 0;
     let pitchAxisOffsetDeg = 0;
@@ -757,7 +746,6 @@
     scene.add(createAltitudeRing(45, 0x64748b, 0.14));
     scene.add(createAltitudeRing(-45, 0x475569, 0.14));
 
-    // 배경 별 필드
     const starCount = 1600;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -775,7 +763,6 @@
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.25, sizeAttenuation: false });
     scene.add(new THREE.Points(starGeo, starMat));
 
-    // 은하수(Milky Way) 띠 입자 그룹
     const milkyWayGroup = new THREE.Group();
     const mwCount = 2600;
     const mwPositions = new Float32Array(mwCount * 3);
@@ -843,7 +830,6 @@
       return ((toDeg - fromDeg + 540) % 360) - 180;
     }
 
-    // 선택 천체 이동 궤적 라인(위성·에리스·카론은 선택 시에만 표시)
     const orbitLineGeo = new THREE.BufferGeometry();
     const orbitLineMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
@@ -854,7 +840,6 @@
     orbitLine.visible = false;
     scene.add(orbitLine);
 
-    // 하늘 천구 회전 그룹(별자리 별은 항상 보이게, 별자리 연결선/라벨은 토글에 따라 제어)
     const skyConstellationStarsGroup = new THREE.Group();
     const skyConstellationLinesGroup = new THREE.Group();
     const constellationStarPoints = [];
@@ -953,7 +938,6 @@
       orbitAndConstToggleBtn.textContent = showOrbitAndConstellations
         ? '궤적 및 별자리 표시 ON'
         : '궤적 및 별자리 표시 OFF';
-      // 별자리 선과 라벨만 토글하고, 별(skyConstellationStarsGroup)은 항상 보이게 유지
       skyConstellationLinesGroup.visible = showOrbitAndConstellations;
       constellationLabelEntries.forEach((entry) => {
         entry.el.style.display = showOrbitAndConstellations ? 'block' : 'none';
@@ -970,67 +954,47 @@
       fovLabel.textContent = `${Math.round(fovDeg)}°`;
     }
 
-    // 지평선 부근(수직에 가까운 시선)에서 방위각이 좌우로 튀지 않도록 수평 성분 임계값 적용
+    // 2번 반영: 좌우 회전(방위각)이 끊기지 않고 화면에 반영되도록 개선
     const deg2rad = THREE.MathUtils.degToRad;
     const rad2deg = THREE.MathUtils.radToDeg;
-    const eulerDevice = new THREE.Euler();
-    const quatDevice = new THREE.Quaternion();
-    const quatScreen = new THREE.Quaternion();
-    const quatPhoneToSky = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
-    const vecForward = new THREE.Vector3();
-    const zAxis = new THREE.Vector3(0, 0, 1);
 
     function handleDeviceOrientation(event) {
       if (!sensorEnabled) return;
-      if (event.beta === null || event.gamma === null) return;
-
-      const alphaRad = deg2rad(typeof event.alpha === 'number' && !Number.isNaN(event.alpha) ? event.alpha : 0);
-      const betaRad = deg2rad(event.beta);
-      const gammaRad = deg2rad(event.gamma);
+      if (event.beta === null && event.gamma === null && event.alpha === null) return;
 
       const screenAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
         ? window.screen.orientation.angle
         : (Number(window.orientation) || 0);
-      const orientRad = deg2rad(screenAngle);
 
-      eulerDevice.set(betaRad, alphaRad, -gammaRad, 'YXZ');
-      quatDevice.setFromEuler(eulerDevice);
-      quatScreen.setFromAxisAngle(zAxis, -orientRad);
-
-      vecForward.set(0, 0, -1).applyQuaternion(quatDevice).applyQuaternion(quatScreen).applyQuaternion(quatPhoneToSky);
-
-      const horizLen = Math.hypot(vecForward.x, vecForward.z);
-      const rawAltDeg = rad2deg(Math.atan2(vecForward.y, horizLen));
-
-      // 수평 성분이 충분할 때만 방위각 갱신(지평선/천정 부근 좌우 튐 방지)
-      let rawAzDeg = targetSensorYawDeg;
+      let rawAzDeg = null;
       if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
         rawAzDeg = (event.webkitCompassHeading + screenAngle + 360) % 360;
-        hasStableAzimuth = true;
-      } else if (horizLen > 0.14) {
-        rawAzDeg = (rad2deg(Math.atan2(vecForward.x, -vecForward.z)) + 360) % 360;
-        hasStableAzimuth = true;
-      } else if (!hasStableAzimuth && typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
-        rawAzDeg = ((360 - event.alpha) + screenAngle + 360) % 360;
-        hasStableAzimuth = true;
+      } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
+        const normAlpha = ((event.alpha % 360) + 360) % 360;
+        if (lastRawAlphaDeg === null) {
+          lastRawAlphaDeg = normAlpha;
+          relativeYawAccumDeg = yawDeg;
+        } else {
+          // alpha 감소/증가 방향에 맞춰 좌우 회전 누적
+          const deltaAlpha = shortestAngleDeltaDeg(lastRawAlphaDeg, normAlpha);
+          lastRawAlphaDeg = normAlpha;
+          relativeYawAccumDeg = (relativeYawAccumDeg - deltaAlpha + 360) % 360;
+        }
+        rawAzDeg = (relativeYawAccumDeg + screenAngle + 360) % 360;
       }
 
-      if (Number.isFinite(rawAzDeg) && Number.isFinite(rawAltDeg)) {
+      const rawAltDeg = (typeof event.beta === 'number' && !Number.isNaN(event.beta))
+        ? THREE.MathUtils.clamp(event.beta - 90, -89.9, 89.9)
+        : pitchDeg;
+
+      if (rawAzDeg !== null && Number.isFinite(rawAzDeg) && Number.isFinite(rawAltDeg)) {
         if (isCalibrating) {
           calYawSamples.push(rawAzDeg);
           calPitchSamples.push(rawAltDeg);
         }
 
-        const nextAz = (rawAzDeg + compassYawOffsetDeg + 360) % 360;
-        const nextAlt = THREE.MathUtils.clamp(rawAltDeg + pitchAxisOffsetDeg, -89.9, 89.9);
-
-        // 프레임 간 급격한 방위각 점프(30° 이상 비정상 튐) 억제
-        if (sensorHasData && Math.abs(shortestAngleDeltaDeg(targetSensorYawDeg, nextAz)) > 35 && horizLen < 0.25) {
-          targetSensorYawDeg = targetSensorYawDeg;
-        } else {
-          targetSensorYawDeg = nextAz;
-        }
-        targetSensorPitchDeg = nextAlt;
+        targetSensorYawDeg = (rawAzDeg + compassYawOffsetDeg + 360) % 360;
+        targetSensorPitchDeg = THREE.MathUtils.clamp(rawAltDeg + pitchAxisOffsetDeg, -89.9, 89.9);
         sensorHasData = true;
       }
     }
@@ -1044,6 +1008,8 @@
             return;
           }
         }
+        lastRawAlphaDeg = null;
+        relativeYawAccumDeg = yawDeg;
         window.addEventListener('deviceorientation', handleDeviceOrientation, true);
         sensorEnabled = true;
         sensorBtn.textContent = '휴대폰 센서 OFF';
@@ -1056,7 +1022,8 @@
       window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
       sensorEnabled = false;
       sensorHasData = false;
-      hasStableAzimuth = false;
+      lastRawAlphaDeg = null;
+      relativeYawAccumDeg = null;
       sensorBtn.textContent = '휴대폰 센서 ON';
     }
 
@@ -1113,7 +1080,6 @@
       calModal.classList.remove('open');
     });
 
-    // 검색창: 태양계 행성 우선 추천 + 위성·에리스·카론 + 별자리 이름 검색 지원
     const searchInput = document.getElementById('body-search-input');
     const searchDropdown = document.getElementById('search-dropdown');
     const clearSearchBtn = document.getElementById('clear-search-btn');
@@ -1245,8 +1211,9 @@
         group.add(ringMesh);
       }
 
+      const effectiveHitRadius = item.hitRadius || (item.radius * 3.0);
       const hitMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(item.radius * 3.0, 12, 12),
+        new THREE.SphereGeometry(effectiveHitRadius, 12, 12),
         new THREE.MeshBasicMaterial({ visible: false })
       );
       hitMesh.userData.bodyKey = item.key;
@@ -1262,7 +1229,6 @@
     const selectedCoordsEl = document.getElementById('selected-coords');
     const computedCoords = new Map();
 
-    // 천체(행성·위성·에리스·카론) 적도좌표 계산
     function getBodyEquatorial(item, astroTime, dateObj) {
       if (item.body) {
         return Equator(item.body, astroTime, observer, true, true);
@@ -1272,7 +1238,6 @@
 
       const relVec = getKeplerianState(dateObj, elem);
       if (!elem.host) {
-        // 태양 중심 좌표(에리스) -> 지구 상대 벡터 변환
         const earthPos = window.Astronomy.HelioVector(Body.Earth, astroTime);
         const geoVec = {
           x: relVec.x - earthPos.x,
@@ -1294,7 +1259,6 @@
         z: distAU * Math.sin(decRad)
       };
 
-      // 시각적 구분을 위해 위성 궤도 반경을 관측 스케일에 맞게 확대 배치
       const visualScale = 85;
       const sumVec = {
         x: hostVec.x + relVec.x * visualScale,
@@ -1346,7 +1310,6 @@
       isTracking = false;
     }
 
-    // 위성 및 에리스·카론은 선택 시에만 궤적 선 표시
     function updateSelectedOrbitLine(item, baseDate) {
       const shouldShowOrbit = Boolean(
         item &&
@@ -1517,8 +1480,9 @@
         if (dragMode === 'zoom') {
           setFov(fovDeg + dy * 0.22);
         } else {
+          // 1번 반영: 드래그 감도 기준 0.12
           const zoomScale = THREE.MathUtils.clamp(fovDeg / 65, 0.14, 1.2);
-          const sensitivity = 0.22 * zoomScale;
+          const sensitivity = 0.12 * zoomScale;
           const dYaw = -dx * sensitivity;
           const dPitch = dy * sensitivity;
           yawDeg = (yawDeg + dYaw + 360) % 360;
@@ -1705,7 +1669,7 @@
 
       if (!isTracking && dragMode === 'none') {
         if (sensorEnabled && sensorHasData) {
-          const smoothFactor = 1 - Math.exp(-dtSec * 8.5);
+          const smoothFactor = 1 - Math.exp(-dtSec * 10);
           const dYaw = shortestAngleDeltaDeg(yawDeg, targetSensorYawDeg);
           const dPitch = targetSensorPitchDeg - pitchDeg;
           yawDeg = (yawDeg + dYaw * smoothFactor + 360) % 360;
