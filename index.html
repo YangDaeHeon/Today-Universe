@@ -162,10 +162,9 @@
       color: #fef08a;
     }
 
-    /* 우측 상단 검색창 & 태양계 우선 추천 드롭다운 */
     .search-panel {
       position: relative;
-      width: min(290px, calc(100vw - 24px));
+      width: min(295px, calc(100vw - 24px));
     }
 
     .search-input-wrap {
@@ -245,7 +244,6 @@
       color: #bae6fd;
     }
 
-    /* 8자(뫼비우스/마그누스) 캘리브레이션 오버레이 */
     .cal-modal {
       display: none;
       position: fixed;
@@ -357,7 +355,7 @@
     <div class="panel">
       <div class="title-row">
         <span>Today universe.</span>
-        <span class="badge" id="view-badge">지구 1인칭 · 실시간 활성</span>
+        <span class="badge active" id="view-badge">지구 1인칭 · 실시간 활성</span>
         <span class="badge" id="track-badge">추적 OFF</span>
         <span class="badge" id="sensor-badge">센서 대기</span>
         <span class="badge" id="cal-badge">8자 보정 미실행</span>
@@ -393,7 +391,6 @@
     </div>
   </div>
 
-  <!-- 8자(뫼비우스/마그누스) 궤적 회전 캘리브레이션 안내 -->
   <div class="cal-modal" id="cal-modal">
     <div class="cal-card">
       <div style="font-weight: 700; font-size: 16px;">8자 궤적 나침반·자이로 축 보정</div>
@@ -429,7 +426,7 @@
         <button id="orbit-toggle-btn" class="primary">궤적 표시 ON</button>
       </div>
       <div class="help-text">
-        천체 선택: 줌 35° + 자동 추적 · 비추적 시: 보정된 휴대폰 시점 또는 360° 드래그 · 핀치/휠: 줌
+        천체 선택: 줌 35° + 자동 추적(줌 조절 시 추적 유지) · 시선 드래그 시 추적 해제 · 핀치/휠: 추가 줌
       </div>
     </div>
 
@@ -451,7 +448,6 @@
     const SKY_RADIUS = 200;
     const TRACK_TARGET_FOV = 35;
 
-    // 태양계 행성(우선 추천) + 태양/달/카이퍼 벨트
     const TARGET_BODIES = [
       { key: 'Mercury', label: '수성 (Mercury)', shortName: '수성', body: Body.Mercury, color: 0x94a3b8, radius: 2.2, groupType: 'planet', tag: '태양계 행성' },
       { key: 'Venus', label: '금성 (Venus)', shortName: '금성', body: Body.Venus, color: 0xfef08a, radius: 2.8, groupType: 'planet', tag: '태양계 행성' },
@@ -471,7 +467,7 @@
     let pitchVel = 0;
     let fovDeg = 65;
 
-    // 2번 요구사항: 앱 실행 시 실시간(1x 재생) 기본 활성화
+    // 2번 개선: 실행 시 실시간(1x) 기본 활성화
     let observerDate = new Date();
     let elapsedCarryMs = 0;
     let isPlaying = true;
@@ -481,11 +477,9 @@
     let selectedBodyKey = null;
     let isTracking = false;
 
-    // 1번 요구사항: 휴대폰 센서 및 8자 축 보정 상태
+    // 1번 개선: 휴대폰 센서 및 8자 축 보정 상태
     let sensorEnabled = false;
     let sensorHasData = false;
-    let rawSensorYawDeg = 180;
-    let rawSensorPitchDeg = 18;
     let targetSensorYawDeg = 180;
     let targetSensorPitchDeg = 18;
 
@@ -587,9 +581,17 @@
     const calDot = document.getElementById('cal-dot');
     const calStatusText = document.getElementById('cal-status-text');
     const calProgressFill = document.getElementById('cal-progress-fill');
+    const viewBadge = document.getElementById('view-badge');
 
     function updatePlayButtonLabel() {
       playBtn.textContent = isPlaying ? `일시정지 (${speedMultiplier}x)` : `재생 (${speedMultiplier}x)`;
+      if (isPlaying) {
+        viewBadge.textContent = `지구 1인칭 · 실시간 (${speedMultiplier}x)`;
+        viewBadge.classList.add('active');
+      } else {
+        viewBadge.textContent = '지구 1인칭 · 일시정지';
+        viewBadge.classList.remove('active');
+      }
     }
 
     function updateSensorBadge() {
@@ -629,13 +631,12 @@
       fovLabel.textContent = `${Math.round(fovDeg)}°`;
     }
 
-    // 1번 요구사항: 휴대폰 상단을 하늘로 들었을 때 고도(+Y)가 올라가고 좌우 회전 시 방위각(X)이 변하도록 정밀 축 변환
     const deg2rad = THREE.MathUtils.degToRad;
     const rad2deg = THREE.MathUtils.radToDeg;
     const eulerDevice = new THREE.Euler();
     const quatDevice = new THREE.Quaternion();
     const quatScreen = new THREE.Quaternion();
-    // 휴대폰 화면 상단(+Y)을 하늘 쪽으로 세웠을 때 전방 시선이 +고도로 향하도록 회전 정렬
+    // 휴대폰 화면 상단을 하늘로 들어 올릴 때 고도(+Y)가 증가하도록 변환
     const quatPhoneToSky = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
     const vecForward = new THREE.Vector3();
     const zAxis = new THREE.Vector3(0, 0, 1);
@@ -657,7 +658,6 @@
       quatDevice.setFromEuler(eulerDevice);
       quatScreen.setFromAxisAngle(zAxis, -orientRad);
 
-      // 기기 전방(-Z)을 하늘 좌표계(+Y 천정, -Z 북, +X 동)로 변환
       vecForward.set(0, 0, -1).applyQuaternion(quatDevice).applyQuaternion(quatScreen).applyQuaternion(quatPhoneToSky);
 
       const horizLen = Math.hypot(vecForward.x, vecForward.z);
@@ -671,9 +671,6 @@
       }
 
       if (Number.isFinite(rawAzDeg) && Number.isFinite(rawAltDeg)) {
-        rawSensorYawDeg = rawAzDeg;
-        rawSensorPitchDeg = rawAltDeg;
-
         if (isCalibrating) {
           calYawSamples.push(rawAzDeg);
           calPitchSamples.push(rawAltDeg);
@@ -725,7 +722,6 @@
       enableMobileSensor();
     }
 
-    // 8자(뫼비우스/마그누스) 캘리브레이션 시작 및 완료 처리
     async function startFigureEightCalibration() {
       if (!sensorEnabled) {
         await enableMobileSensor();
@@ -746,7 +742,6 @@
       calModal.classList.remove('open');
 
       if (calYawSamples.length > 0 && calPitchSamples.length > 0) {
-        // 원형 각도 평균으로 나침반 오프셋 보정
         let sinSum = 0;
         let cosSum = 0;
         for (const deg of calYawSamples) {
@@ -757,7 +752,6 @@
         const meanYawDeg = (rad2deg(Math.atan2(sinSum, cosSum)) + 360) % 360;
         compassYawOffsetDeg = shortestAngleDeltaDeg(meanYawDeg, yawDeg);
 
-        // 피치 평균 오프셋 정렬
         const meanPitchDeg = calPitchSamples.reduce((a, b) => a + b, 0) / calPitchSamples.length;
         pitchAxisOffsetDeg = THREE.MathUtils.clamp(pitchDeg - meanPitchDeg, -45, 45);
       }
@@ -772,7 +766,7 @@
       updateCalibrationBadge(false);
     });
 
-    // 3번 요구사항: 검색창 + 태양계 행성 우선 추천 목록
+    // 3번 개선: 검색창 + 태양계 행성 우선 추천
     const searchInput = document.getElementById('body-search-input');
     const searchDropdown = document.getElementById('search-dropdown');
     const clearSearchBtn = document.getElementById('clear-search-btn');
@@ -789,7 +783,6 @@
         );
       });
 
-      // 태양계 행성을 최우선으로 정렬
       filtered.sort((a, b) => {
         if (a.groupType === b.groupType) return 0;
         return a.groupType === 'planet' ? -1 : 1;
@@ -855,7 +848,6 @@
       }
     });
 
-    // 천체 3D 메시 및 터치 판정 영역
     const bodyMeshes = new Map();
     const pickableMeshes = [];
 
@@ -922,7 +914,7 @@
       const trackBadge = document.getElementById('track-badge');
       const selectedItem = TARGET_BODIES.find((b) => b.key === selectedBodyKey);
       if (isTracking && selectedItem) {
-        trackBadge.textContent = `추적 ON: ${selectedItem.shortName} (${TRACK_TARGET_FOV}°)`;
+        trackBadge.textContent = `추적 ON: ${selectedItem.shortName} (${Math.round(fovDeg)}°)`;
         trackBadge.classList.add('active');
       } else {
         trackBadge.textContent = '추적 OFF';
@@ -1018,12 +1010,13 @@
       updateSelectedOrbitLine(selectedItem, observerDate);
     });
 
+    // 4번 개선: 추적 중 슬라이더·휠·핀치로 줌을 조절해도 추적을 끊지 않고 유지
     const fovSlider = document.getElementById('fov-slider');
     const fovLabel = document.getElementById('fov-label');
 
     fovSlider.addEventListener('input', () => {
-      stopTracking();
       setFov(Number(fovSlider.value));
+      updateTrackingBadges();
     });
 
     const raycaster = new THREE.Raycaster();
@@ -1045,17 +1038,21 @@
     container.addEventListener('pointerdown', (e) => {
       container.setPointerCapture(e.pointerId);
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      stopTracking();
 
       if (activePointers.size === 1) {
         didTapCandidate = (e.button === 0);
         movedTotal = 0;
         lastSinglePos = { x: e.clientX, y: e.clientY };
+        // 줌 전용 드래그(우클릭/Shift)는 추적을 유지하고, 시선 회전 드래그만 추적 해제
         dragMode = (e.button === 2 || e.shiftKey) ? 'zoom' : 'look';
+        if (dragMode === 'look') {
+          stopTracking();
+        }
         yawVel = 0;
         pitchVel = 0;
         container.classList.add('dragging');
       } else if (activePointers.size >= 2) {
+        // 두 손가락 핀치 줌은 추적을 유지한 채 줌만 변경
         didTapCandidate = false;
         dragMode = 'pinch';
         yawVel = 0;
@@ -1074,6 +1071,7 @@
         if (lastPinchDist && dist && dist > 1) {
           const ratio = lastPinchDist / dist;
           setFov(fovDeg * ratio);
+          updateTrackingBadges();
         }
         lastPinchDist = dist;
         return;
@@ -1087,10 +1085,14 @@
 
         if (movedTotal > 7) {
           didTapCandidate = false;
+          if (dragMode === 'look') {
+            stopTracking();
+          }
         }
 
         if (dragMode === 'zoom') {
           setFov(fovDeg + dy * 0.22);
+          updateTrackingBadges();
         } else {
           const zoomScale = THREE.MathUtils.clamp(fovDeg / 65, 0.14, 1.2);
           const sensitivity = 0.22 * zoomScale;
@@ -1130,6 +1132,10 @@
           const hits = raycaster.intersectObjects(pickableMeshes, false);
           if (hits.length > 0) {
             const hitKey = hits[0].object.userData.bodyKey;
+            const hitMeta = TARGET_BODIES.find((b) => b.key === hitKey);
+            if (hitMeta) {
+              searchInput.value = hitMeta.shortName;
+            }
             selectAndTrackBody(hitKey, true, true, TRACK_TARGET_FOV);
           }
         }
@@ -1144,10 +1150,11 @@
     container.addEventListener('pointerup', handlePointerRelease);
     container.addEventListener('pointercancel', handlePointerRelease);
 
+    // 휠 줌 시에도 추적 상태 유지
     container.addEventListener('wheel', (e) => {
       e.preventDefault();
-      stopTracking();
       setFov(fovDeg + e.deltaY * 0.03);
+      updateTrackingBadges();
     }, { passive: false });
 
     const observer = new Observer(OBSERVER_LAT, OBSERVER_LON, OBSERVER_ELEV);
@@ -1213,7 +1220,6 @@
         const ratio = Math.min(elapsed / CAL_DURATION_MS, 1);
         calProgressFill.style.width = `${Math.round(ratio * 100)}%`;
 
-        // 8자 가이드 점 애니메이션
         const t = (elapsed / 1000) * Math.PI * 1.4;
         const gx = 80 + 66 * Math.sin(t);
         const gy = 45 + 26 * Math.sin(t) * Math.cos(t);
