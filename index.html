@@ -227,7 +227,7 @@
     .search-dropdown {
       display: none;
       margin-top: 8px;
-      max-height: 310px;
+      max-height: 240px;
       overflow-y: auto;
       border-top: 1px solid var(--border);
       padding-top: 6px;
@@ -507,7 +507,7 @@
         <input
           type="text"
           id="body-search-input"
-          placeholder="천체·별자리 검색 (최근 검색 우선)"
+          placeholder="천체·별자리 타이핑 검색 (최대 3개 추천)"
           autocomplete="off"
         />
         <button id="clear-search-btn" title="검색 초기화">초기화</button>
@@ -551,7 +551,7 @@
         <button id="orbit-toggle-btn" class="primary">궤적 및 별자리 표시 ON</button>
       </div>
       <div class="help-text">
-        드래그 감도 0.12 · 줌 연동 궤적 시간/화살표 · 지평선 상하 하늘/검정 분리
+        드래그 감도 0.12 · 시간당 궤적 화살표/시각 · 북두칠성·남십자자리 포함
       </div>
     </div>
 
@@ -571,7 +571,8 @@
     const OBSERVER_LON = 126.9780;
     const OBSERVER_ELEV = 50;
     const SKY_RADIUS = 200;
-    const RECENT_STORAGE_KEY = 'today_universe_recent_v1';
+    // 2번 반영: 타이핑 검색 기록만 저장하는 키
+    const TYPED_SEARCH_STORAGE_KEY = 'today_universe_typed_search_v1';
 
     function getKeplerianState(dateObj, elements) {
       const daysSinceJ2000 = (dateObj.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
@@ -693,7 +694,48 @@
       { key: 'Charon', label: '카론 (명왕성 위성)', shortName: '카론', keplerKey: 'Charon', color: 0xc4b5fd, radius: 0.65, hitRadius: 1.4, groupType: 'moon', tag: '명왕성 위성', styleType: 'crater' }
     ];
 
+    // 3번 반영: 북두칠성(큰곰자리 주요 7성)과 남십자자리를 포함한 북·남반구 주요 별자리 확장
     const CONSTELLATION_DEFS = [
+      {
+        name: '북두칠성',
+        stars: [
+          { ra: 11.062, dec: 61.751 },
+          { ra: 11.031, dec: 56.382 },
+          { ra: 11.897, dec: 53.695 },
+          { ra: 12.257, dec: 57.033 },
+          { ra: 12.900, dec: 55.960 },
+          { ra: 13.399, dec: 54.925 },
+          { ra: 13.792, dec: 49.313 }
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]]
+      },
+      {
+        name: '큰곰자리',
+        stars: [
+          { ra: 11.062, dec: 61.751 },
+          { ra: 11.031, dec: 56.382 },
+          { ra: 11.897, dec: 53.695 },
+          { ra: 12.257, dec: 57.033 },
+          { ra: 12.900, dec: 55.960 },
+          { ra: 13.399, dec: 54.925 },
+          { ra: 13.792, dec: 49.313 },
+          { ra: 9.500, dec: 51.680 },
+          { ra: 10.287, dec: 41.707 },
+          { ra: 8.994, dec: 48.042 }
+        ],
+        edges: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6], [1, 7], [7, 8], [7, 9], [9, 1]]
+      },
+      {
+        name: '남십자자리',
+        stars: [
+          { ra: 12.443, dec: -63.099 },
+          { ra: 12.795, dec: -59.689 },
+          { ra: 12.252, dec: -58.749 },
+          { ra: 12.529, dec: -57.113 },
+          { ra: 12.196, dec: -64.100 }
+        ],
+        edges: [[0, 3], [2, 1], [0, 4]]
+      },
       {
         name: '오리온자리',
         stars: [
@@ -706,19 +748,6 @@
           { ra: 5.679, dec: -1.943 }
         ],
         edges: [[0, 2], [2, 6], [6, 5], [5, 4], [4, 3], [3, 1], [1, 6], [0, 4]]
-      },
-      {
-        name: '큰곰자리',
-        stars: [
-          { ra: 11.062, dec: 61.751 },
-          { ra: 11.031, dec: 56.382 },
-          { ra: 11.897, dec: 53.695 },
-          { ra: 12.257, dec: 57.033 },
-          { ra: 12.900, dec: 55.960 },
-          { ra: 13.399, dec: 54.925 },
-          { ra: 13.792, dec: 49.313 }
-        ],
-        edges: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]]
       },
       {
         name: '카시오페이아자리',
@@ -782,6 +811,28 @@
           { ra: 11.818, dec: 14.572 }
         ],
         edges: [[0, 1], [1, 2], [2, 3], [3, 0]]
+      },
+      {
+        name: '전갈자리',
+        stars: [
+          { ra: 16.490, dec: -26.432 },
+          { ra: 16.836, dec: -34.293 },
+          { ra: 17.622, dec: -37.104 },
+          { ra: 17.560, dec: -42.998 },
+          { ra: 16.005, dec: -22.622 }
+        ],
+        edges: [[4, 0], [0, 1], [1, 2], [2, 3]]
+      },
+      {
+        name: '궁수자리',
+        stars: [
+          { ra: 18.466, dec: -25.422 },
+          { ra: 18.350, dec: -29.828 },
+          { ra: 18.921, dec: -26.297 },
+          { ra: 19.163, dec: -29.880 },
+          { ra: 18.096, dec: -30.424 }
+        ],
+        edges: [[4, 1], [1, 0], [0, 2], [2, 3], [3, 1]]
       }
     ];
 
@@ -831,7 +882,6 @@
     const camera = new THREE.PerspectiveCamera(fovDeg, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.set(0, 0, 0);
 
-    // 3번 반영: 지평선 아래는 검정(#000000), 지평선 위는 구름 없이 태양 고도에 따라 아침·낮·노을·밤하늘 색감 적용
     const skyDomeGeo = new THREE.SphereGeometry(SKY_RADIUS * 1.65, 48, 32);
     const skyDomeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -858,7 +908,6 @@
         varying vec3 vWorldDir;
         void main() {
           float h = vWorldDir.y;
-          // 지평선(h < 0) 아래는 순수 검정
           if (h < 0.0) {
             gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
             return;
@@ -881,14 +930,11 @@
       const sunDir = altAzToVector3(sunAlt, sunHor.azimuth, 1).normalize();
       skyDomeMat.uniforms.uSunDir.value.copy(sunDir);
 
-      // 밤하늘 기본 색감(해가 진 후)
       const nightZenith = new THREE.Color(0x040712);
       const nightHorizon = new THREE.Color(0x0b132b);
-      // 노을·여명 색감(태양 고도 -8° ~ +12°)
       const twilightZenith = new THREE.Color(0x1e2952);
       const twilightHorizon = new THREE.Color(0xf97316);
       const twilightGlow = new THREE.Color(0xfb7185);
-      // 낮 하늘 색감(태양 고도 > +15°)
       const dayZenith = new THREE.Color(0x1d6fe8);
       const dayHorizon = new THREE.Color(0x8ecae6);
       const dayGlow = new THREE.Color(0xfff3b0);
@@ -964,7 +1010,6 @@
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.25, sizeAttenuation: false });
     scene.add(new THREE.Points(starGeo, starMat));
 
-    // 1번 반영: 은하수 밝기를 낮춰 다른 천체 가시성을 방해하지 않도록 설정
     function createMilkyWayCanvasTexture() {
       const canvas = document.createElement('canvas');
       canvas.width = 1024;
@@ -1117,7 +1162,6 @@
     orbitLine.visible = false;
     scene.add(orbitLine);
 
-    // 4번 반영: 줌 레벨에 따라 시간당/분당/초당 위치 화살표와 시각을 표시하는 마커 풀
     const orbitMarkerPool = [];
     const MAX_ORBIT_MARKERS = 24;
     for (let i = 0; i < MAX_ORBIT_MARKERS; i++) {
@@ -1130,7 +1174,7 @@
       const timeSpan = document.createElement('span');
       el.append(arrowSpan, timeSpan);
       labelsContainer.appendChild(el);
-      orbitMarkerPool.push({ el, arrowSpan, timeSpan, worldPos: new THREE.Vector3(), angleDeg: 0 });
+      orbitMarkerPool.push({ el, arrowSpan, timeSpan, worldPos: new THREE.Vector3(), pNextScreenWorld: null });
     }
 
     const skyConstellationStarsGroup = new THREE.Group();
@@ -1181,13 +1225,13 @@
         centerLocal.divideScalar(localPoints.length);
       }
 
+      // 별자리 클릭 시 시선 이동만 수행(검색 이력에는 추가하지 않음)
       const labelEl = document.createElement('button');
       labelEl.type = 'button';
       labelEl.className = 'constellation-label';
       labelEl.textContent = cDef.name;
       labelEl.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        recordRecentSearch({ kind: 'constellation', key: cDef.name });
         focusConstellationByName(cDef.name);
       });
       labelsContainer.appendChild(labelEl);
@@ -1402,10 +1446,10 @@
       calModal.classList.remove('open');
     });
 
-    // 2번 반영: 최근 검색 천체 우선 추천(기존 고정 행성 추천 목록 제거)
-    function loadRecentSearches() {
+    // 2번 반영: 오로지 타이핑해서 검색한 항목만 저장하고 최대 3개까지 추천
+    function loadTypedSearchHistory() {
       try {
-        const raw = localStorage.getItem(RECENT_STORAGE_KEY);
+        const raw = localStorage.getItem(TYPED_SEARCH_STORAGE_KEY);
         const parsed = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed : [];
       } catch {
@@ -1413,14 +1457,14 @@
       }
     }
 
-    function recordRecentSearch(itemRef) {
+    function recordTypedSearch(itemRef) {
       if (!itemRef || !itemRef.kind || !itemRef.key) return;
-      const current = loadRecentSearches().filter(
+      const current = loadTypedSearchHistory().filter(
         (x) => !(x.kind === itemRef.kind && x.key === itemRef.key)
       );
       current.unshift({ kind: itemRef.kind, key: itemRef.key });
       try {
-        localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(current.slice(0, 12)));
+        localStorage.setItem(TYPED_SEARCH_STORAGE_KEY, JSON.stringify(current.slice(0, 12)));
       } catch {}
     }
 
@@ -1430,10 +1474,10 @@
 
     function renderSearchSuggestions(queryText = '') {
       const q = queryText.trim().toLowerCase();
-      const recentList = loadRecentSearches();
-      const recentRankMap = new Map();
-      recentList.forEach((rec, idx) => {
-        recentRankMap.set(`${rec.kind}:${rec.key}`, idx);
+      const typedList = loadTypedSearchHistory();
+      const typedRankMap = new Map();
+      typedList.forEach((rec, idx) => {
+        typedRankMap.set(`${rec.kind}:${rec.key}`, idx);
       });
 
       const bodyCandidates = TARGET_BODIES
@@ -1447,14 +1491,14 @@
           );
         })
         .map((item) => {
-          const recIdx = recentRankMap.get(`body:${item.key}`);
+          const recIdx = typedRankMap.get(`body:${item.key}`);
           return {
             kind: 'body',
             key: item.key,
             label: item.label,
             shortName: item.shortName,
-            tag: recIdx !== undefined ? '최근 검색' : item.tag,
-            isRecent: recIdx !== undefined,
+            tag: recIdx !== undefined ? '검색 기록' : item.tag,
+            isTypedRecent: recIdx !== undefined,
             recentIdx: recIdx !== undefined ? recIdx : 999,
             groupType: item.groupType
           };
@@ -1463,25 +1507,28 @@
       const constellationCandidates = CONSTELLATION_DEFS
         .filter((cDef) => !q || cDef.name.toLowerCase().includes(q))
         .map((cDef) => {
-          const recIdx = recentRankMap.get(`constellation:${cDef.name}`);
+          const recIdx = typedRankMap.get(`constellation:${cDef.name}`);
           return {
             kind: 'constellation',
             key: cDef.name,
             label: cDef.name,
             shortName: cDef.name,
-            tag: recIdx !== undefined ? '최근 검색' : '별자리',
-            isRecent: recIdx !== undefined,
+            tag: recIdx !== undefined ? '검색 기록' : '별자리',
+            isTypedRecent: recIdx !== undefined,
             recentIdx: recIdx !== undefined ? recIdx : 999,
             groupType: 'constellation'
           };
         });
 
-      const combined = [...bodyCandidates, ...constellationCandidates].sort((a, b) => {
-        if (a.isRecent && b.isRecent) return a.recentIdx - b.recentIdx;
-        if (a.isRecent) return -1;
-        if (b.isRecent) return 1;
-        return a.label.localeCompare(b.label, 'ko');
-      });
+      // 타이핑 검색 이력이 있으면 최우선으로 정렬하고, 최대 3개까지만 추천 표시
+      const combined = [...bodyCandidates, ...constellationCandidates]
+        .sort((a, b) => {
+          if (a.isTypedRecent && b.isTypedRecent) return a.recentIdx - b.recentIdx;
+          if (a.isTypedRecent) return -1;
+          if (b.isTypedRecent) return 1;
+          return a.label.localeCompare(b.label, 'ko');
+        })
+        .slice(0, 3);
 
       searchDropdown.innerHTML = '';
 
@@ -1495,7 +1542,7 @@
 
       const header = document.createElement('div');
       header.className = 'suggest-section-title';
-      header.textContent = recentList.length > 0 ? '최근 검색 우선 추천' : '천체 및 별자리 검색';
+      header.textContent = '검색 추천 (최대 3개)';
       searchDropdown.appendChild(header);
 
       combined.forEach((entry) => {
@@ -1507,7 +1554,7 @@
         nameSpan.textContent = entry.label;
 
         const tagSpan = document.createElement('span');
-        const tagClass = entry.isRecent
+        const tagClass = entry.isTypedRecent
           ? 'recent'
           : (entry.groupType === 'planet' ? 'planet' : (entry.kind === 'constellation' ? 'constellation' : (entry.groupType === 'moon' ? 'moon' : '')));
         tagSpan.className = `suggest-tag ${tagClass}`;
@@ -1517,7 +1564,10 @@
         btn.addEventListener('click', () => {
           searchInput.value = entry.shortName;
           searchDropdown.classList.remove('open');
-          recordRecentSearch({ kind: entry.kind, key: entry.key });
+          // 실제로 타이핑 검색어가 입력된 상태일 때만 타이핑 검색 이력으로 기록
+          if (searchInput.value.trim().length > 0 && q.length > 0) {
+            recordTypedSearch({ kind: entry.kind, key: entry.key });
+          }
           if (entry.kind === 'constellation') {
             focusConstellationByName(entry.key);
           } else {
@@ -1534,8 +1584,52 @@
     });
 
     searchInput.addEventListener('input', () => {
-      renderSearchSuggestions(searchInput.value);
+      const typed = searchInput.value.trim();
+      renderSearchSuggestions(typed);
       searchDropdown.classList.add('open');
+      if (typed.length > 0) {
+        const qLower = typed.toLowerCase();
+        const matchedBody = TARGET_BODIES.find(
+          (b) => b.shortName.toLowerCase() === qLower || b.key.toLowerCase() === qLower
+        );
+        if (matchedBody) {
+          recordTypedSearch({ kind: 'body', key: matchedBody.key });
+        }
+        const matchedConst = CONSTELLATION_DEFS.find(
+          (c) => c.name.toLowerCase() === qLower
+        );
+        if (matchedConst) {
+          recordTypedSearch({ kind: 'constellation', key: matchedConst.name });
+        }
+      }
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const typed = searchInput.value.trim();
+        if (!typed) return;
+        const qLower = typed.toLowerCase();
+        const matchedBody = TARGET_BODIES.find(
+          (b) =>
+            b.shortName.toLowerCase().includes(qLower) ||
+            b.key.toLowerCase().includes(qLower) ||
+            b.label.toLowerCase().includes(qLower)
+        );
+        if (matchedBody) {
+          recordTypedSearch({ kind: 'body', key: matchedBody.key });
+          searchDropdown.classList.remove('open');
+          selectAndTrackBody(matchedBody.key, true, true, null);
+          return;
+        }
+        const matchedConst = CONSTELLATION_DEFS.find(
+          (c) => c.name.toLowerCase().includes(qLower)
+        );
+        if (matchedConst) {
+          recordTypedSearch({ kind: 'constellation', key: matchedConst.name });
+          searchDropdown.classList.remove('open');
+          focusConstellationByName(matchedConst.name);
+        }
+      }
     });
 
     clearSearchBtn.addEventListener('click', () => {
@@ -1693,28 +1787,14 @@
       });
     }
 
-    function formatTimeLabelByMode(dateObj, mode) {
+    function formatHourlyLabel(dateObj) {
       const hh = String(dateObj.getHours()).padStart(2, '0');
-      const mm = String(dateObj.getMinutes()).padStart(2, '0');
-      const ss = String(dateObj.getSeconds()).padStart(2, '0');
-      if (mode === 'second') return `${hh}:${mm}:${ss}`;
-      if (mode === 'minute') return `${hh}:${mm}`;
       return `${hh}:00`;
-    }
-
-    // 4번 반영: 줌(FOV)에 따른 시간 간격(최대 줌인: 초당 / 약 35° 부근: 분당 / 기본·광각: 시간당)
-    function getOrbitIntervalModeAndStepMs(currentFov) {
-      if (currentFov <= 12) {
-        return { mode: 'second', stepMs: 1000 };
-      }
-      if (currentFov <= 40) {
-        return { mode: 'minute', stepMs: 60 * 1000 };
-      }
-      return { mode: 'hour', stepMs: 3600 * 1000 };
     }
 
     let activeOrbitMarkersCount = 0;
 
+    // 1번 반영: 시간당(HH:00) 표시만 남기고, 줌아웃 끝까지(fovDeg <= 90) 표시
     function updateSelectedOrbitLine(item, baseDate) {
       if (selectedConstellation || !item || !showOrbitAndConstellations) {
         orbitLine.visible = false;
@@ -1757,21 +1837,14 @@
       orbitLine.material.color.setHex(item.color);
       orbitLine.visible = true;
 
-      // 줌인된 상태에서 선택 천체의 시간별 위치 마커 + 화살표 계산
-      if (fovDeg > 55) {
-        activeOrbitMarkersCount = 0;
-        hideAllOrbitMarkers();
-        return;
-      }
-
-      const { mode, stepMs } = getOrbitIntervalModeAndStepMs(fovDeg);
+      const stepMs = 3600 * 1000;
       const halfCount = Math.floor((MAX_ORBIT_MARKERS - 1) / 2);
-      const baseAlignedMs = Math.floor(baseDate.getTime() / stepMs) * stepMs;
+      const baseHourAlignedMs = Math.floor(baseDate.getTime() / stepMs) * stepMs;
 
       let markerIdx = 0;
       for (let k = -halfCount; k <= halfCount; k++) {
         if (markerIdx >= MAX_ORBIT_MARKERS) break;
-        const tMs = baseAlignedMs + k * stepMs;
+        const tMs = baseHourAlignedMs + k * stepMs;
         const dCurr = new Date(tMs);
         const dNext = new Date(tMs + stepMs);
 
@@ -1790,7 +1863,7 @@
         const slot = orbitMarkerPool[markerIdx];
         slot.worldPos.copy(pCurr);
         slot.pNextScreenWorld = pNext;
-        slot.timeSpan.textContent = formatTimeLabelByMode(dCurr, mode);
+        slot.timeSpan.textContent = formatHourlyLabel(dCurr);
         markerIdx++;
       }
 
@@ -2032,6 +2105,7 @@
         lastPinchDist = null;
         container.classList.remove('dragging');
 
+        // 2번 반영: 직접 클릭/탭한 경우에는 타이핑 검색 이력에 넣지 않음
         if (wasTap && movedTotal <= 7) {
           const rect = renderer.domElement.getBoundingClientRect();
           const ndc = new THREE.Vector2(
@@ -2042,17 +2116,10 @@
           const hits = raycaster.intersectObjects(pickableMeshes, false);
           if (hits.length > 0) {
             const hitKey = hits[0].object.userData.bodyKey;
-            const hitMeta = TARGET_BODIES.find((b) => b.key === hitKey);
-            if (hitMeta) {
-              searchInput.value = hitMeta.shortName;
-            }
-            recordRecentSearch({ kind: 'body', key: hitKey });
             selectAndTrackBody(hitKey, true, true, null);
           } else {
             const hitConstellation = findNearestConstellationAtScreenPos(releaseX, releaseY);
             if (hitConstellation) {
-              searchInput.value = hitConstellation;
-              recordRecentSearch({ kind: 'constellation', key: hitConstellation });
               focusConstellationByName(hitConstellation);
             }
           }
