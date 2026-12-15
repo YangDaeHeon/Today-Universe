@@ -6,7 +6,7 @@
   <title>Today universe. — 지구 1인칭 하늘 관측</title>
   <style>
     :root {
-      --bg: #050811;
+      --bg: #000000;
       --panel: rgba(10, 15, 28, 0.88);
       --border: rgba(148, 163, 184, 0.24);
       --text: #e2e8f0;
@@ -48,7 +48,7 @@
       cursor: grabbing;
     }
 
-    #constellation-labels {
+    #overlay-labels {
       position: fixed;
       inset: 0;
       pointer-events: none;
@@ -57,17 +57,49 @@
     }
 
     .constellation-label {
+      pointer-events: auto;
       position: absolute;
       transform: translate(-50%, -50%);
       font-size: 11px;
       font-weight: 600;
-      color: rgba(186, 230, 253, 0.88);
+      color: rgba(186, 230, 253, 0.92);
       text-shadow: 0 0 6px rgba(2, 6, 23, 0.95), 0 1px 3px rgba(0, 0, 0, 0.9);
       white-space: nowrap;
-      padding: 1px 6px;
+      padding: 2px 7px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.42);
-      border: 1px solid rgba(125, 211, 252, 0.22);
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(125, 211, 252, 0.28);
+      cursor: pointer;
+    }
+
+    .constellation-label:hover {
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .orbit-time-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 6px;
+      padding: 1px 5px;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+
+    .orbit-arrow {
+      display: inline-block;
+      color: #38bdf8;
+      font-size: 10px;
+      line-height: 1;
     }
 
     .hud-top {
@@ -240,6 +272,11 @@
       color: var(--muted);
     }
 
+    .suggest-tag.recent {
+      background: rgba(251, 191, 36, 0.2);
+      color: #fde68a;
+    }
+
     .suggest-tag.planet {
       background: rgba(56, 189, 248, 0.18);
       color: #bae6fd;
@@ -347,6 +384,86 @@
       width: 115px;
       accent-color: var(--accent);
     }
+
+    @media (max-width: 768px) {
+      .hud-top,
+      .hud-bottom {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        gap: 6px;
+      }
+      .hud-bottom {
+        top: auto;
+        bottom: 8px;
+      }
+      .panel {
+        padding: 6px 8px;
+        border-radius: 9px;
+        font-size: 10px;
+      }
+      .title-row {
+        font-size: 11px;
+        margin-bottom: 4px;
+        gap: 5px;
+      }
+      .controls-grid {
+        gap: 4px;
+      }
+      label,
+      input[type="date"],
+      input[type="time"],
+      select,
+      button,
+      #body-search-input {
+        font-size: 10px;
+      }
+      input[type="date"],
+      input[type="time"],
+      select {
+        padding: 2px 5px;
+        border-radius: 5px;
+      }
+      button {
+        padding: 3px 6px;
+        border-radius: 6px;
+      }
+      .search-panel {
+        width: min(215px, calc(100vw - 16px));
+      }
+      #body-search-input {
+        padding: 4px 7px;
+        border-radius: 6px;
+      }
+      .suggest-item {
+        padding: 4px 6px;
+        font-size: 10px;
+      }
+      .info-box {
+        min-width: 185px;
+        max-width: 68vw;
+      }
+      .coords {
+        font-size: 9.5px;
+        margin-top: 2px;
+        line-height: 1.3;
+      }
+      .help-text {
+        display: none;
+      }
+      .zoom-box {
+        padding: 5px 7px;
+        gap: 5px;
+      }
+      input[type="range"] {
+        width: 72px;
+      }
+      .constellation-label,
+      .orbit-time-marker {
+        font-size: 9px;
+        padding: 1px 4px;
+      }
+    }
   </style>
 
   <script type="importmap">
@@ -361,7 +478,7 @@
 </head>
 <body>
   <div id="scene-container"></div>
-  <div id="constellation-labels"></div>
+  <div id="overlay-labels"></div>
 
   <div class="hud-top">
     <div class="panel">
@@ -390,7 +507,7 @@
         <input
           type="text"
           id="body-search-input"
-          placeholder="행성·위성·별자리 검색 (클릭 시 행성 추천)"
+          placeholder="천체·별자리 검색 (최근 검색 우선)"
           autocomplete="off"
         />
         <button id="clear-search-btn" title="검색 초기화">초기화</button>
@@ -434,13 +551,13 @@
         <button id="orbit-toggle-btn" class="primary">궤적 및 별자리 표시 ON</button>
       </div>
       <div class="help-text">
-        드래그 감도 0.12 · 위성 실제 행성 비례 반영 · 위성/에리스/카론 선택 시 궤적 표시
+        드래그 감도 0.12 · 줌 연동 궤적 시간/화살표 · 지평선 상하 하늘/검정 분리
       </div>
     </div>
 
     <div class="panel zoom-box">
       <label>줌(FOV) <input type="range" id="fov-slider" min="6" max="90" step="1" value="65" /></label>
-      <span id="fov-label" style="font-variant-numeric: tabular-nums; min-width: 36px;">65°</span>
+      <span id="fov-label" style="font-variant-numeric: tabular-nums; min-width: 34px;">65°</span>
     </div>
   </div>
 
@@ -454,6 +571,7 @@
     const OBSERVER_LON = 126.9780;
     const OBSERVER_ELEV = 50;
     const SKY_RADIUS = 200;
+    const RECENT_STORAGE_KEY = 'today_universe_recent_v1';
 
     function getKeplerianState(dateObj, elements) {
       const daysSinceJ2000 = (dateObj.getTime() - Date.UTC(2000, 0, 1, 12, 0, 0)) / 86400000;
@@ -534,52 +652,45 @@
       Eris: { host: null, aAU: 67.8, eccentricity: 0.4406, incDeg: 44.04, ascNodeDeg: 35.87, argPeriDeg: 151.64, periodDays: 204199.0, meanAnomaly0Deg: 204.0 }
     };
 
-    // 3번 반영: 위성 크기를 모행성/행성 대비 실제 규모에 맞춘 비례 값으로 축소 조정
     const TARGET_BODIES = [
-      { key: 'Mercury', label: '수성 (Mercury)', shortName: '수성', body: Body.Mercury, color: 0x94a3b8, radius: 2.2, groupType: 'planet', tag: '태양계 행성' },
-      { key: 'Venus', label: '금성 (Venus)', shortName: '금성', body: Body.Venus, color: 0xfef08a, radius: 2.8, groupType: 'planet', tag: '태양계 행성' },
-      { key: 'Mars', label: '화성 (Mars)', shortName: '화성', body: Body.Mars, color: 0xf87171, radius: 2.6, groupType: 'planet', tag: '태양계 행성' },
-      { key: 'Jupiter', label: '목성 (Jupiter)', shortName: '목성', body: Body.Jupiter, color: 0xfdba74, radius: 3.6, groupType: 'planet', tag: '태양계 행성' },
-      { key: 'Saturn', label: '토성 (Saturn)', shortName: '토성', body: Body.Saturn, color: 0xfde68a, radius: 3.3, groupType: 'planet', tag: '태양계 행성', hasRing: true },
-      { key: 'Uranus', label: '천왕성 (Uranus)', shortName: '천왕성', body: Body.Uranus, color: 0x67e8f9, radius: 2.9, groupType: 'planet', tag: '태양계 행성' },
-      { key: 'Neptune', label: '해왕성 (Neptune)', shortName: '해왕성', body: Body.Neptune, color: 0x60a5fa, radius: 2.9, groupType: 'planet', tag: '태양계 행성' },
+      { key: 'Mercury', label: '수성 (Mercury)', shortName: '수성', body: Body.Mercury, color: 0x94a3b8, radius: 2.2, groupType: 'planet', tag: '태양계 행성', styleType: 'rocky' },
+      { key: 'Venus', label: '금성 (Venus)', shortName: '금성', body: Body.Venus, color: 0xfef08a, radius: 2.8, groupType: 'planet', tag: '태양계 행성', styleType: 'venus' },
+      { key: 'Mars', label: '화성 (Mars)', shortName: '화성', body: Body.Mars, color: 0xf87171, radius: 2.6, groupType: 'planet', tag: '태양계 행성', styleType: 'mars' },
+      { key: 'Jupiter', label: '목성 (Jupiter)', shortName: '목성', body: Body.Jupiter, color: 0xfdba74, radius: 3.6, groupType: 'planet', tag: '태양계 행성', styleType: 'jupiter' },
+      { key: 'Saturn', label: '토성 (Saturn)', shortName: '토성', body: Body.Saturn, color: 0xfde68a, radius: 3.3, groupType: 'planet', tag: '태양계 행성', styleType: 'saturn', hasVisibleRing: true },
+      { key: 'Uranus', label: '천왕성 (Uranus)', shortName: '천왕성', body: Body.Uranus, color: 0x67e8f9, radius: 2.9, groupType: 'planet', tag: '태양계 행성', styleType: 'ice' },
+      { key: 'Neptune', label: '해왕성 (Neptune)', shortName: '해왕성', body: Body.Neptune, color: 0x60a5fa, radius: 2.9, groupType: 'planet', tag: '태양계 행성', styleType: 'neptune' },
 
-      { key: 'Sun', label: '태양 (Sun)', shortName: '태양', body: Body.Sun, color: 0xfacc15, radius: 4.5, groupType: 'other', tag: '항성' },
-      { key: 'Moon', label: '달 (Moon)', shortName: '달', body: Body.Moon, color: 0xe2e8f0, radius: 1.5, groupType: 'other', tag: '위성' },
-      { key: 'Pluto', label: '명왕성 (Pluto)', shortName: '명왕성', body: Body.Pluto, color: 0xd8b4fe, radius: 1.3, groupType: 'other', tag: '왜행성·KBO' },
-      { key: 'Eris', label: '에리스 (Eris)', shortName: '에리스', keplerKey: 'Eris', color: 0xf472b6, radius: 1.3, groupType: 'other', tag: '왜행성·KBO' },
+      { key: 'Sun', label: '태양 (Sun)', shortName: '태양', body: Body.Sun, color: 0xfacc15, radius: 4.5, groupType: 'other', tag: '항성', styleType: 'sun' },
+      { key: 'Moon', label: '달 (Moon)', shortName: '달', body: Body.Moon, color: 0xe2e8f0, radius: 1.5, groupType: 'other', tag: '위성', styleType: 'crater' },
+      { key: 'Pluto', label: '명왕성 (Pluto)', shortName: '명왕성', body: Body.Pluto, color: 0xd8b4fe, radius: 1.3, groupType: 'other', tag: '왜행성·KBO', styleType: 'icy_rock' },
+      { key: 'Eris', label: '에리스 (Eris)', shortName: '에리스', keplerKey: 'Eris', color: 0xf472b6, radius: 1.3, groupType: 'other', tag: '왜행성·KBO', styleType: 'icy_rock' },
 
-      // 화성 위성 (화성 반경 2.6 기준 초소형 비례)
-      { key: 'Phobos', label: '포보스 (화성 위성)', shortName: '포보스', keplerKey: 'Phobos', color: 0xfca5a5, radius: 0.42, hitRadius: 1.3, groupType: 'moon', tag: '화성 위성' },
-      { key: 'Deimos', label: '데이모스 (화성 위성)', shortName: '데이모스', keplerKey: 'Deimos', color: 0xfecaca, radius: 0.36, hitRadius: 1.3, groupType: 'moon', tag: '화성 위성' },
+      { key: 'Phobos', label: '포보스 (화성 위성)', shortName: '포보스', keplerKey: 'Phobos', color: 0xfca5a5, radius: 0.42, hitRadius: 1.3, groupType: 'moon', tag: '화성 위성', styleType: 'crater' },
+      { key: 'Deimos', label: '데이모스 (화성 위성)', shortName: '데이모스', keplerKey: 'Deimos', color: 0xfecaca, radius: 0.36, hitRadius: 1.3, groupType: 'moon', tag: '화성 위성', styleType: 'crater' },
 
-      // 목성 갈릴레이 위성 4개 (목성 반경 3.6 기준 비례)
-      { key: 'Io', label: '이오 (목성 위성)', shortName: '이오', keplerKey: 'Io', color: 0xfef08a, radius: 0.56, hitRadius: 1.4, groupType: 'moon', tag: '목성 위성' },
-      { key: 'Europa', label: '유로파 (목성 위성)', shortName: '유로파', keplerKey: 'Europa', color: 0xbae6fd, radius: 0.50, hitRadius: 1.4, groupType: 'moon', tag: '목성 위성' },
-      { key: 'Ganymede', label: '가니메데 (목성 위성)', shortName: '가니메데', keplerKey: 'Ganymede', color: 0xcbd5e1, radius: 0.78, hitRadius: 1.5, groupType: 'moon', tag: '목성 위성' },
-      { key: 'Callisto', label: '칼리스토 (목성 위성)', shortName: '칼리스토', keplerKey: 'Callisto', color: 0x9ca3af, radius: 0.72, hitRadius: 1.5, groupType: 'moon', tag: '목성 위성' },
+      { key: 'Io', label: '이오 (목성 위성)', shortName: '이오', keplerKey: 'Io', color: 0xfef08a, radius: 0.56, hitRadius: 1.4, groupType: 'moon', tag: '목성 위성', styleType: 'io' },
+      { key: 'Europa', label: '유로파 (목성 위성)', shortName: '유로파', keplerKey: 'Europa', color: 0xbae6fd, radius: 0.50, hitRadius: 1.4, groupType: 'moon', tag: '목성 위성', styleType: 'icy_rock' },
+      { key: 'Ganymede', label: '가니메데 (목성 위성)', shortName: '가니메데', keplerKey: 'Ganymede', color: 0xcbd5e1, radius: 0.78, hitRadius: 1.5, groupType: 'moon', tag: '목성 위성', styleType: 'crater' },
+      { key: 'Callisto', label: '칼리스토 (목성 위성)', shortName: '칼리스토', keplerKey: 'Callisto', color: 0x9ca3af, radius: 0.72, hitRadius: 1.5, groupType: 'moon', tag: '목성 위성', styleType: 'crater' },
 
-      // 토성 주요 위성 (토성 반경 3.3 기준 비례)
-      { key: 'Titan', label: '타이탄 (토성 위성)', shortName: '타이탄', keplerKey: 'Titan', color: 0xfbbf24, radius: 0.76, hitRadius: 1.5, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Enceladus', label: '엔셀라두스 (토성 위성)', shortName: '엔셀라두스', keplerKey: 'Enceladus', color: 0xe0f2fe, radius: 0.44, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Mimas', label: '미마스 (토성 위성)', shortName: '미마스', keplerKey: 'Mimas', color: 0xe5e7eb, radius: 0.40, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Rhea', label: '레아 (토성 위성)', shortName: '레아', keplerKey: 'Rhea', color: 0xd1d5db, radius: 0.52, hitRadius: 1.4, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Iapetus', label: '이아페투스 (토성 위성)', shortName: '이아페투스', keplerKey: 'Iapetus', color: 0xd6d3d1, radius: 0.50, hitRadius: 1.4, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Dione', label: '디오네 (토성 위성)', shortName: '디오네', keplerKey: 'Dione', color: 0xf3f4f6, radius: 0.46, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성' },
-      { key: 'Tethys', label: '테티스 (토성 위성)', shortName: '테티스', keplerKey: 'Tethys', color: 0xf9fafb, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성' },
+      { key: 'Titan', label: '타이탄 (토성 위성)', shortName: '타이탄', keplerKey: 'Titan', color: 0xfbbf24, radius: 0.76, hitRadius: 1.5, groupType: 'moon', tag: '토성 위성', styleType: 'titan' },
+      { key: 'Enceladus', label: '엔셀라두스 (토성 위성)', shortName: '엔셀라두스', keplerKey: 'Enceladus', color: 0xe0f2fe, radius: 0.44, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성', styleType: 'icy_rock' },
+      { key: 'Mimas', label: '미마스 (토성 위성)', shortName: '미마스', keplerKey: 'Mimas', color: 0xe5e7eb, radius: 0.40, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성', styleType: 'crater' },
+      { key: 'Rhea', label: '레아 (토성 위성)', shortName: '레아', keplerKey: 'Rhea', color: 0xd1d5db, radius: 0.52, hitRadius: 1.4, groupType: 'moon', tag: '토성 위성', styleType: 'crater' },
+      { key: 'Iapetus', label: '이아페투스 (토성 위성)', shortName: '이아페투스', keplerKey: 'Iapetus', color: 0xd6d3d1, radius: 0.50, hitRadius: 1.4, groupType: 'moon', tag: '토성 위성', styleType: 'crater' },
+      { key: 'Dione', label: '디오네 (토성 위성)', shortName: '디오네', keplerKey: 'Dione', color: 0xf3f4f6, radius: 0.46, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성', styleType: 'crater' },
+      { key: 'Tethys', label: '테티스 (토성 위성)', shortName: '테티스', keplerKey: 'Tethys', color: 0xf9fafb, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '토성 위성', styleType: 'crater' },
 
-      // 천왕성 주요 위성 (천왕성 반경 2.9 기준 비례)
-      { key: 'Titania', label: '티타니아 (천왕성 위성)', shortName: '티타니아', keplerKey: 'Titania', color: 0x99f6e4, radius: 0.54, hitRadius: 1.4, groupType: 'moon', tag: '천왕성 위성' },
-      { key: 'Oberon', label: '오베론 (천왕성 위성)', shortName: '오베론', keplerKey: 'Oberon', color: 0xa5f3fc, radius: 0.52, hitRadius: 1.4, groupType: 'moon', tag: '천왕성 위성' },
-      { key: 'Miranda', label: '미란다 (천왕성 위성)', shortName: '미란다', keplerKey: 'Miranda', color: 0xcffafe, radius: 0.40, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성' },
-      { key: 'Ariel', label: '아리엘 (천왕성 위성)', shortName: '아리엘', keplerKey: 'Ariel', color: 0xbae6fd, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성' },
-      { key: 'Umbriel', label: '움브리엘 (천왕성 위성)', shortName: '움브리엘', keplerKey: 'Umbriel', color: 0x94a3b8, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성' },
+      { key: 'Titania', label: '티타니아 (천왕성 위성)', shortName: '티타니아', keplerKey: 'Titania', color: 0x99f6e4, radius: 0.54, hitRadius: 1.4, groupType: 'moon', tag: '천왕성 위성', styleType: 'icy_rock' },
+      { key: 'Oberon', label: '오베론 (천왕성 위성)', shortName: '오베론', keplerKey: 'Oberon', color: 0xa5f3fc, radius: 0.52, hitRadius: 1.4, groupType: 'moon', tag: '천왕성 위성', styleType: 'crater' },
+      { key: 'Miranda', label: '미란다 (천왕성 위성)', shortName: '미란다', keplerKey: 'Miranda', color: 0xcffafe, radius: 0.40, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성', styleType: 'icy_rock' },
+      { key: 'Ariel', label: '아리엘 (천왕성 위성)', shortName: '아리엘', keplerKey: 'Ariel', color: 0xbae6fd, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성', styleType: 'icy_rock' },
+      { key: 'Umbriel', label: '움브리엘 (천왕성 위성)', shortName: '움브리엘', keplerKey: 'Umbriel', color: 0x94a3b8, radius: 0.45, hitRadius: 1.3, groupType: 'moon', tag: '천왕성 위성', styleType: 'crater' },
 
-      // 해왕성 주요 위성 (해왕성 반경 2.9 기준 비례)
-      { key: 'Triton', label: '트리톤 (해왕성 위성)', shortName: '트리톤', keplerKey: 'Triton', color: 0x93c5fd, radius: 0.62, hitRadius: 1.4, groupType: 'moon', tag: '해왕성 위성' },
+      { key: 'Triton', label: '트리톤 (해왕성 위성)', shortName: '트리톤', keplerKey: 'Triton', color: 0x93c5fd, radius: 0.62, hitRadius: 1.4, groupType: 'moon', tag: '해왕성 위성', styleType: 'icy_rock' },
 
-      // 명왕성 위성 카론
-      { key: 'Charon', label: '카론 (명왕성 위성)', shortName: '카론', keplerKey: 'Charon', color: 0xc4b5fd, radius: 0.65, hitRadius: 1.4, groupType: 'moon', tag: '명왕성 위성' }
+      { key: 'Charon', label: '카론 (명왕성 위성)', shortName: '카론', keplerKey: 'Charon', color: 0xc4b5fd, radius: 0.65, hitRadius: 1.4, groupType: 'moon', tag: '명왕성 위성', styleType: 'crater' }
     ];
 
     const CONSTELLATION_DEFS = [
@@ -690,13 +801,14 @@
     let selectedConstellation = null;
     let isTracking = false;
 
-    // 2번 반영: 센서 방위각(좌우 회전) 안정화 상태
     let sensorEnabled = false;
     let sensorHasData = false;
     let targetSensorYawDeg = 180;
     let targetSensorPitchDeg = 18;
-    let lastRawAlphaDeg = null;
-    let relativeYawAccumDeg = null;
+    let filteredAzDeg = null;
+    let filteredAltDeg = null;
+    const SENSOR_DEADZONE_DEG = 0.25;
+    const SENSOR_MAX_STEP_DEG = 12.0;
 
     let compassYawOffsetDeg = 0;
     let pitchAxisOffsetDeg = 0;
@@ -707,17 +819,107 @@
     const calPitchSamples = [];
 
     const container = document.getElementById('scene-container');
-    const labelsContainer = document.getElementById('constellation-labels');
+    const labelsContainer = document.getElementById('overlay-labels');
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050811);
+    scene.background = new THREE.Color(0x000000);
 
     const camera = new THREE.PerspectiveCamera(fovDeg, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.set(0, 0, 0);
+
+    // 3번 반영: 지평선 아래는 검정(#000000), 지평선 위는 구름 없이 태양 고도에 따라 아침·낮·노을·밤하늘 색감 적용
+    const skyDomeGeo = new THREE.SphereGeometry(SKY_RADIUS * 1.65, 48, 32);
+    const skyDomeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uZenithColor: { value: new THREE.Color(0x050918) },
+        uHorizonColor: { value: new THREE.Color(0x0b1530) },
+        uGlowColor: { value: new THREE.Color(0x000000) },
+        uSunDir: { value: new THREE.Vector3(0, -0.2, -1).normalize() }
+      },
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uZenithColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uGlowColor;
+        uniform vec3 uSunDir;
+        varying vec3 vWorldDir;
+        void main() {
+          float h = vWorldDir.y;
+          // 지평선(h < 0) 아래는 순수 검정
+          if (h < 0.0) {
+            gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+            return;
+          }
+          float t = pow(clamp(h, 0.0, 1.0), 0.55);
+          vec3 skyCol = mix(uHorizonColor, uZenithColor, t);
+          float sunAlign = max(dot(normalize(vWorldDir), normalize(uSunDir)), 0.0);
+          float horizonBand = exp(-h * 7.0);
+          skyCol += uGlowColor * pow(sunAlign, 4.0) * horizonBand * 0.65;
+          gl_FragColor = vec4(skyCol, 1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(skyDomeGeo, skyDomeMat));
+
+    function updateSkyColorsBySun(astroTime) {
+      const sunEqu = Equator(Body.Sun, astroTime, observer, true, true);
+      const sunHor = Horizon(astroTime, observer, sunEqu.ra, sunEqu.dec, 'normal');
+      const sunAlt = sunHor.altitude;
+      const sunDir = altAzToVector3(sunAlt, sunHor.azimuth, 1).normalize();
+      skyDomeMat.uniforms.uSunDir.value.copy(sunDir);
+
+      // 밤하늘 기본 색감(해가 진 후)
+      const nightZenith = new THREE.Color(0x040712);
+      const nightHorizon = new THREE.Color(0x0b132b);
+      // 노을·여명 색감(태양 고도 -8° ~ +12°)
+      const twilightZenith = new THREE.Color(0x1e2952);
+      const twilightHorizon = new THREE.Color(0xf97316);
+      const twilightGlow = new THREE.Color(0xfb7185);
+      // 낮 하늘 색감(태양 고도 > +15°)
+      const dayZenith = new THREE.Color(0x1d6fe8);
+      const dayHorizon = new THREE.Color(0x8ecae6);
+      const dayGlow = new THREE.Color(0xfff3b0);
+
+      const zenith = new THREE.Color();
+      const horizon = new THREE.Color();
+      const glow = new THREE.Color(0x000000);
+
+      if (sunAlt <= -8) {
+        zenith.copy(nightZenith);
+        horizon.copy(nightHorizon);
+      } else if (sunAlt < 8) {
+        const k = THREE.MathUtils.clamp((sunAlt + 8) / 16, 0, 1);
+        zenith.copy(nightZenith).lerp(twilightZenith, k);
+        horizon.copy(nightHorizon).lerp(twilightHorizon, k);
+        glow.copy(twilightGlow).multiplyScalar(k);
+      } else if (sunAlt < 20) {
+        const k = THREE.MathUtils.clamp((sunAlt - 8) / 12, 0, 1);
+        zenith.copy(twilightZenith).lerp(dayZenith, k);
+        horizon.copy(twilightHorizon).lerp(dayHorizon, k);
+        glow.copy(twilightGlow).lerp(dayGlow, k);
+      } else {
+        zenith.copy(dayZenith);
+        horizon.copy(dayHorizon);
+        glow.copy(dayGlow).multiplyScalar(0.35);
+      }
+
+      skyDomeMat.uniforms.uZenithColor.value.copy(zenith);
+      skyDomeMat.uniforms.uHorizonColor.value.copy(horizon);
+      skyDomeMat.uniforms.uGlowColor.value.copy(glow);
+    }
 
     function createAltitudeRing(altDeg, colorHex, opacity) {
       const altRad = THREE.MathUtils.degToRad(altDeg);
@@ -742,18 +944,17 @@
       return new THREE.Line(geo, mat);
     }
 
-    scene.add(createAltitudeRing(0, 0x38bdf8, 0.4));
+    scene.add(createAltitudeRing(0, 0x38bdf8, 0.45));
     scene.add(createAltitudeRing(45, 0x64748b, 0.14));
-    scene.add(createAltitudeRing(-45, 0x475569, 0.14));
 
-    const starCount = 1600;
+    const starCount = 1700;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const u = Math.random();
       const v = Math.random();
       const theta = 2 * Math.PI * u;
       const phi = Math.acos(2 * v - 1);
-      const r = SKY_RADIUS * 1.45;
+      const r = SKY_RADIUS * 1.48;
       starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPositions[i * 3 + 1] = r * Math.cos(phi);
       starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -763,13 +964,63 @@
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.25, sizeAttenuation: false });
     scene.add(new THREE.Points(starGeo, starMat));
 
+    // 1번 반영: 은하수 밝기를 낮춰 다른 천체 가시성을 방해하지 않도록 설정
+    function createMilkyWayCanvasTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const centerGrad = ctx.createRadialGradient(512, 128, 12, 512, 128, 340);
+      centerGrad.addColorStop(0, 'rgba(255, 244, 214, 0.28)');
+      centerGrad.addColorStop(0.3, 'rgba(186, 214, 255, 0.14)');
+      centerGrad.addColorStop(0.7, 'rgba(96, 130, 210, 0.05)');
+      centerGrad.addColorStop(1, 'rgba(5, 8, 17, 0)');
+      ctx.fillStyle = centerGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < 140; i++) {
+        const px = Math.random() * canvas.width;
+        const distFromCenter = Math.abs(px - 512) / 512;
+        const py = 128 + (Math.random() - 0.5) * (68 * (1 - distFromCenter * 0.45));
+        const rad = 14 + Math.random() * 40;
+        const g = ctx.createRadialGradient(px, py, 1, px, py, rad);
+        const warm = Math.random() < 0.42;
+        g.addColorStop(0, warm ? 'rgba(254, 240, 199, 0.08)' : 'rgba(165, 205, 255, 0.07)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
     const milkyWayGroup = new THREE.Group();
-    const mwCount = 2600;
-    const mwPositions = new Float32Array(mwCount * 3);
-    const mwColors = new Float32Array(mwCount * 3);
-    const mwBaseColor = new THREE.Color(0x93c5fd);
-    const mwWarmColor = new THREE.Color(0xfde68a);
-    const mwTempColor = new THREE.Color();
+    const mwBandGeo = new THREE.CylinderGeometry(
+      SKY_RADIUS * 1.36,
+      SKY_RADIUS * 1.36,
+      SKY_RADIUS * 0.42,
+      96,
+      1,
+      true
+    );
+    const defaultMwTex = createMilkyWayCanvasTexture();
+    const mwBandMat = new THREE.MeshBasicMaterial({
+      map: defaultMwTex,
+      side: THREE.BackSide,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const mwBandMesh = new THREE.Mesh(mwBandGeo, mwBandMat);
+    milkyWayGroup.add(mwBandMesh);
 
     const galPoleRaRad = THREE.MathUtils.degToRad(12.8567 * 15);
     const galPoleDecRad = THREE.MathUtils.degToRad(27.128);
@@ -779,42 +1030,68 @@
       Math.cos(galPoleDecRad) * Math.sin(galPoleRaRad)
     ).normalize();
     const mwAlignQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), galPoleVec);
-
-    for (let i = 0; i < mwCount; i++) {
-      const lon = Math.random() * Math.PI * 2;
-      const latSpread = (Math.random() - 0.5) * 0.24 + (Math.random() - 0.5) * 0.12;
-      const r = SKY_RADIUS * 1.38;
-
-      const localVec = new THREE.Vector3(
-        r * Math.cos(latSpread) * Math.cos(lon),
-        r * Math.sin(latSpread),
-        r * Math.cos(latSpread) * Math.sin(lon)
-      ).applyQuaternion(mwAlignQuat);
-
-      mwPositions[i * 3] = localVec.x;
-      mwPositions[i * 3 + 1] = localVec.y;
-      mwPositions[i * 3 + 2] = localVec.z;
-
-      const mixRatio = Math.max(0, Math.min(1, 0.5 + 0.5 * Math.sin(lon - 0.8)));
-      mwTempColor.copy(mwBaseColor).lerp(mwWarmColor, mixRatio * 0.45);
-      const brightness = 0.35 + Math.random() * 0.65;
-      mwColors[i * 3] = mwTempColor.r * brightness;
-      mwColors[i * 3 + 1] = mwTempColor.g * brightness;
-      mwColors[i * 3 + 2] = mwTempColor.b * brightness;
-    }
-
-    const mwGeo = new THREE.BufferGeometry();
-    mwGeo.setAttribute('position', new THREE.BufferAttribute(mwPositions, 3));
-    mwGeo.setAttribute('color', new THREE.BufferAttribute(mwColors, 3));
-    const mwMat = new THREE.PointsMaterial({
-      size: 1.55,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.65,
-      sizeAttenuation: false
-    });
-    milkyWayGroup.add(new THREE.Points(mwGeo, mwMat));
+    milkyWayGroup.quaternion.copy(mwAlignQuat);
     scene.add(milkyWayGroup);
+
+    function createCelestialDetailTexture(styleType, baseHex) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      const baseColor = '#' + baseHex.toString(16).padStart(6, '0');
+      ctx.fillStyle = baseColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (styleType === 'jupiter' || styleType === 'saturn') {
+        const bands = styleType === 'jupiter'
+          ? ['rgba(180,115,65,0.45)', 'rgba(255,235,205,0.35)', 'rgba(150,85,45,0.45)', 'rgba(240,210,175,0.3)']
+          : ['rgba(205,175,115,0.35)', 'rgba(255,242,200,0.3)', 'rgba(180,148,92,0.35)', 'rgba(245,228,185,0.25)'];
+        for (let i = 0; i < 14; i++) {
+          ctx.fillStyle = bands[i % bands.length];
+          const y = (i / 14) * canvas.height;
+          ctx.fillRect(0, y, canvas.width, canvas.height / 14);
+        }
+        if (styleType === 'jupiter') {
+          ctx.fillStyle = 'rgba(195, 78, 52, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(165, 80, 18, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (styleType === 'mars') {
+        ctx.fillStyle = 'rgba(120, 35, 25, 0.42)';
+        for (let i = 0; i < 16; i++) {
+          ctx.beginPath();
+          ctx.ellipse(Math.random() * 256, Math.random() * 128, 10 + Math.random() * 24, 6 + Math.random() * 14, Math.random(), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255, 250, 245, 0.75)';
+        ctx.fillRect(0, 0, 256, 8);
+      } else if (styleType === 'crater' || styleType === 'icy_rock' || styleType === 'rocky') {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+        for (let i = 0; i < 28; i++) {
+          ctx.beginPath();
+          ctx.arc(Math.random() * 256, Math.random() * 128, 3 + Math.random() * 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (styleType === 'io') {
+        for (let i = 0; i < 14; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(217, 119, 6, 0.35)' : 'rgba(254, 249, 195, 0.35)';
+          ctx.beginPath();
+          ctx.arc(Math.random() * 256, Math.random() * 128, 5 + Math.random() * 10, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (styleType === 'venus' || styleType === 'titan' || styleType === 'ice' || styleType === 'neptune') {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        for (let i = 0; i < 10; i++) {
+          ctx.fillRect(0, i * 13 + Math.sin(i) * 3, 256, 5);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
 
     function altAzToVector3(altDeg, azDeg, radius = SKY_RADIUS) {
       const alt = THREE.MathUtils.degToRad(altDeg);
@@ -834,11 +1111,27 @@
     const orbitLineMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.72
+      opacity: 0.75
     });
     const orbitLine = new THREE.Line(orbitLineGeo, orbitLineMat);
     orbitLine.visible = false;
     scene.add(orbitLine);
+
+    // 4번 반영: 줌 레벨에 따라 시간당/분당/초당 위치 화살표와 시각을 표시하는 마커 풀
+    const orbitMarkerPool = [];
+    const MAX_ORBIT_MARKERS = 24;
+    for (let i = 0; i < MAX_ORBIT_MARKERS; i++) {
+      const el = document.createElement('div');
+      el.className = 'orbit-time-marker';
+      el.style.display = 'none';
+      const arrowSpan = document.createElement('span');
+      arrowSpan.className = 'orbit-arrow';
+      arrowSpan.textContent = '▸';
+      const timeSpan = document.createElement('span');
+      el.append(arrowSpan, timeSpan);
+      labelsContainer.appendChild(el);
+      orbitMarkerPool.push({ el, arrowSpan, timeSpan, worldPos: new THREE.Vector3(), angleDeg: 0 });
+    }
 
     const skyConstellationStarsGroup = new THREE.Group();
     const skyConstellationLinesGroup = new THREE.Group();
@@ -888,9 +1181,15 @@
         centerLocal.divideScalar(localPoints.length);
       }
 
-      const labelEl = document.createElement('div');
+      const labelEl = document.createElement('button');
+      labelEl.type = 'button';
       labelEl.className = 'constellation-label';
       labelEl.textContent = cDef.name;
+      labelEl.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        recordRecentSearch({ kind: 'constellation', key: cDef.name });
+        focusConstellationByName(cDef.name);
+      });
       labelsContainer.appendChild(labelEl);
 
       constellationLabelEntries.push({
@@ -952,9 +1251,10 @@
       camera.updateProjectionMatrix();
       fovSlider.value = String(Math.round(fovDeg));
       fovLabel.textContent = `${Math.round(fovDeg)}°`;
+      const selectedItem = TARGET_BODIES.find((b) => b.key === selectedBodyKey);
+      updateSelectedOrbitLine(selectedItem, observerDate);
     }
 
-    // 2번 반영: 좌우 회전(방위각)이 끊기지 않고 화면에 반영되도록 개선
     const deg2rad = THREE.MathUtils.degToRad;
     const rad2deg = THREE.MathUtils.radToDeg;
 
@@ -970,33 +1270,55 @@
       if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
         rawAzDeg = (event.webkitCompassHeading + screenAngle + 360) % 360;
       } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
-        const normAlpha = ((event.alpha % 360) + 360) % 360;
-        if (lastRawAlphaDeg === null) {
-          lastRawAlphaDeg = normAlpha;
-          relativeYawAccumDeg = yawDeg;
-        } else {
-          // alpha 감소/증가 방향에 맞춰 좌우 회전 누적
-          const deltaAlpha = shortestAngleDeltaDeg(lastRawAlphaDeg, normAlpha);
-          lastRawAlphaDeg = normAlpha;
-          relativeYawAccumDeg = (relativeYawAccumDeg - deltaAlpha + 360) % 360;
-        }
-        rawAzDeg = (relativeYawAccumDeg + screenAngle + 360) % 360;
+        rawAzDeg = (((360 - event.alpha) + screenAngle) % 360 + 360) % 360;
       }
 
       const rawAltDeg = (typeof event.beta === 'number' && !Number.isNaN(event.beta))
         ? THREE.MathUtils.clamp(event.beta - 90, -89.9, 89.9)
         : pitchDeg;
 
-      if (rawAzDeg !== null && Number.isFinite(rawAzDeg) && Number.isFinite(rawAltDeg)) {
-        if (isCalibrating) {
-          calYawSamples.push(rawAzDeg);
-          calPitchSamples.push(rawAltDeg);
-        }
+      if (rawAzDeg === null || !Number.isFinite(rawAzDeg) || !Number.isFinite(rawAltDeg)) return;
 
-        targetSensorYawDeg = (rawAzDeg + compassYawOffsetDeg + 360) % 360;
-        targetSensorPitchDeg = THREE.MathUtils.clamp(rawAltDeg + pitchAxisOffsetDeg, -89.9, 89.9);
-        sensorHasData = true;
+      const calibratedAz = (rawAzDeg + compassYawOffsetDeg + 360) % 360;
+      const calibratedAlt = THREE.MathUtils.clamp(rawAltDeg + pitchAxisOffsetDeg, -89.9, 89.9);
+
+      if (isCalibrating) {
+        calYawSamples.push(calibratedAz);
+        calPitchSamples.push(calibratedAlt);
       }
+
+      if (filteredAzDeg === null || filteredAltDeg === null) {
+        filteredAzDeg = calibratedAz;
+        filteredAltDeg = calibratedAlt;
+        targetSensorYawDeg = yawDeg;
+        targetSensorPitchDeg = pitchDeg;
+        sensorHasData = true;
+        return;
+      }
+
+      const deltaFromFilteredAz = shortestAngleDeltaDeg(filteredAzDeg, calibratedAz);
+      const deltaFromFilteredAlt = calibratedAlt - filteredAltDeg;
+
+      if (Math.abs(deltaFromFilteredAz) > SENSOR_MAX_STEP_DEG || Math.abs(deltaFromFilteredAlt) > SENSOR_MAX_STEP_DEG) {
+        return;
+      }
+
+      const alphaFilter = 0.25;
+      filteredAzDeg = (filteredAzDeg + deltaFromFilteredAz * alphaFilter + 360) % 360;
+      filteredAltDeg = THREE.MathUtils.clamp(filteredAltDeg + deltaFromFilteredAlt * alphaFilter, -89.9, 89.9);
+
+      let stepAz = shortestAngleDeltaDeg(targetSensorYawDeg, filteredAzDeg);
+      let stepAlt = filteredAltDeg - targetSensorPitchDeg;
+
+      if (Math.abs(stepAz) < SENSOR_DEADZONE_DEG) stepAz = 0;
+      if (Math.abs(stepAlt) < SENSOR_DEADZONE_DEG) stepAlt = 0;
+
+      if (stepAz !== 0 || stepAlt !== 0) {
+        targetSensorYawDeg = (targetSensorYawDeg + stepAz + 360) % 360;
+        targetSensorPitchDeg = THREE.MathUtils.clamp(targetSensorPitchDeg + stepAlt, -89.9, 89.9);
+      }
+
+      sensorHasData = true;
     }
 
     async function enableMobileSensor() {
@@ -1008,8 +1330,8 @@
             return;
           }
         }
-        lastRawAlphaDeg = null;
-        relativeYawAccumDeg = yawDeg;
+        filteredAzDeg = null;
+        filteredAltDeg = null;
         window.addEventListener('deviceorientation', handleDeviceOrientation, true);
         sensorEnabled = true;
         sensorBtn.textContent = '휴대폰 센서 OFF';
@@ -1022,8 +1344,8 @@
       window.removeEventListener('deviceorientation', handleDeviceOrientation, true);
       sensorEnabled = false;
       sensorHasData = false;
-      lastRawAlphaDeg = null;
-      relativeYawAccumDeg = null;
+      filteredAzDeg = null;
+      filteredAltDeg = null;
       sensorBtn.textContent = '휴대폰 센서 ON';
     }
 
@@ -1080,12 +1402,39 @@
       calModal.classList.remove('open');
     });
 
+    // 2번 반영: 최근 검색 천체 우선 추천(기존 고정 행성 추천 목록 제거)
+    function loadRecentSearches() {
+      try {
+        const raw = localStorage.getItem(RECENT_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function recordRecentSearch(itemRef) {
+      if (!itemRef || !itemRef.kind || !itemRef.key) return;
+      const current = loadRecentSearches().filter(
+        (x) => !(x.kind === itemRef.kind && x.key === itemRef.key)
+      );
+      current.unshift({ kind: itemRef.kind, key: itemRef.key });
+      try {
+        localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(current.slice(0, 12)));
+      } catch {}
+    }
+
     const searchInput = document.getElementById('body-search-input');
     const searchDropdown = document.getElementById('search-dropdown');
     const clearSearchBtn = document.getElementById('clear-search-btn');
 
     function renderSearchSuggestions(queryText = '') {
       const q = queryText.trim().toLowerCase();
+      const recentList = loadRecentSearches();
+      const recentRankMap = new Map();
+      recentList.forEach((rec, idx) => {
+        recentRankMap.set(`${rec.kind}:${rec.key}`, idx);
+      });
 
       const bodyCandidates = TARGET_BODIES
         .filter((item) => {
@@ -1097,27 +1446,42 @@
             item.tag.toLowerCase().includes(q)
           );
         })
-        .map((item) => ({
-          kind: 'body',
-          key: item.key,
-          label: item.label,
-          shortName: item.shortName,
-          tag: item.tag,
-          priority: item.groupType === 'planet' ? 1 : (item.groupType === 'other' ? 2 : 3)
-        }));
+        .map((item) => {
+          const recIdx = recentRankMap.get(`body:${item.key}`);
+          return {
+            kind: 'body',
+            key: item.key,
+            label: item.label,
+            shortName: item.shortName,
+            tag: recIdx !== undefined ? '최근 검색' : item.tag,
+            isRecent: recIdx !== undefined,
+            recentIdx: recIdx !== undefined ? recIdx : 999,
+            groupType: item.groupType
+          };
+        });
 
       const constellationCandidates = CONSTELLATION_DEFS
         .filter((cDef) => !q || cDef.name.toLowerCase().includes(q))
-        .map((cDef) => ({
-          kind: 'constellation',
-          key: cDef.name,
-          label: cDef.name,
-          shortName: cDef.name,
-          tag: '별자리',
-          priority: 4
-        }));
+        .map((cDef) => {
+          const recIdx = recentRankMap.get(`constellation:${cDef.name}`);
+          return {
+            kind: 'constellation',
+            key: cDef.name,
+            label: cDef.name,
+            shortName: cDef.name,
+            tag: recIdx !== undefined ? '최근 검색' : '별자리',
+            isRecent: recIdx !== undefined,
+            recentIdx: recIdx !== undefined ? recIdx : 999,
+            groupType: 'constellation'
+          };
+        });
 
-      const combined = [...bodyCandidates, ...constellationCandidates].sort((a, b) => a.priority - b.priority);
+      const combined = [...bodyCandidates, ...constellationCandidates].sort((a, b) => {
+        if (a.isRecent && b.isRecent) return a.recentIdx - b.recentIdx;
+        if (a.isRecent) return -1;
+        if (b.isRecent) return 1;
+        return a.label.localeCompare(b.label, 'ko');
+      });
 
       searchDropdown.innerHTML = '';
 
@@ -1131,7 +1495,7 @@
 
       const header = document.createElement('div');
       header.className = 'suggest-section-title';
-      header.textContent = q ? '검색 결과 (태양계 행성 우선)' : '우선 추천 · 태양계 행성 / 위성·에리스·카론 / 별자리';
+      header.textContent = recentList.length > 0 ? '최근 검색 우선 추천' : '천체 및 별자리 검색';
       searchDropdown.appendChild(header);
 
       combined.forEach((entry) => {
@@ -1143,15 +1507,17 @@
         nameSpan.textContent = entry.label;
 
         const tagSpan = document.createElement('span');
-        tagSpan.className = `suggest-tag ${
-          entry.priority === 1 ? 'planet' : (entry.kind === 'constellation' ? 'constellation' : (entry.priority === 3 ? 'moon' : ''))
-        }`;
+        const tagClass = entry.isRecent
+          ? 'recent'
+          : (entry.groupType === 'planet' ? 'planet' : (entry.kind === 'constellation' ? 'constellation' : (entry.groupType === 'moon' ? 'moon' : '')));
+        tagSpan.className = `suggest-tag ${tagClass}`;
         tagSpan.textContent = entry.tag;
 
         btn.append(nameSpan, tagSpan);
         btn.addEventListener('click', () => {
           searchInput.value = entry.shortName;
           searchDropdown.classList.remove('open');
+          recordRecentSearch({ kind: entry.kind, key: entry.key });
           if (entry.kind === 'constellation') {
             focusConstellationByName(entry.key);
           } else {
@@ -1190,25 +1556,33 @@
 
     TARGET_BODIES.forEach((item) => {
       const group = new THREE.Group();
+      const detailTex = createCelestialDetailTexture(item.styleType, item.color);
 
       const visibleMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(item.radius, 24, 24),
-        new THREE.MeshBasicMaterial({ color: item.color })
+        new THREE.SphereGeometry(item.radius, 28, 28),
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          map: detailTex,
+          transparent: false,
+          opacity: 1.0
+        })
       );
       group.add(visibleMesh);
 
-      if (item.hasRing) {
-        const ringGeo = new THREE.RingGeometry(item.radius * 1.35, item.radius * 2.25, 48);
-        ringGeo.rotateX(Math.PI * 0.36);
-        ringGeo.rotateY(Math.PI * 0.12);
+      let ringGroup = null;
+      if (item.hasVisibleRing) {
+        ringGroup = new THREE.Group();
+        const ringGeo = new THREE.RingGeometry(item.radius * 1.32, item.radius * 2.28, 64);
+        ringGeo.rotateX(Math.PI / 2);
         const ringMat = new THREE.MeshBasicMaterial({
           color: 0xfde68a,
           side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.75
+          transparent: false,
+          opacity: 1.0
         });
         const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-        group.add(ringMesh);
+        ringGroup.add(ringMesh);
+        group.add(ringGroup);
       }
 
       const effectiveHitRadius = item.hitRadius || (item.radius * 3.0);
@@ -1220,7 +1594,7 @@
 
       group.add(hitMesh);
       scene.add(group);
-      bodyMeshes.set(item.key, { group, visibleMesh, hitMesh, meta: item });
+      bodyMeshes.set(item.key, { group, visibleMesh, ringGroup, hitMesh, meta: item });
       pickableMeshes.push(hitMesh);
     });
 
@@ -1274,7 +1648,10 @@
       selectedBodyKey = null;
       selectedConstellation = cName;
       isTracking = false;
+      yawVel = 0;
+      pitchVel = 0;
       orbitLine.visible = false;
+      hideAllOrbitMarkers();
 
       const worldCenter = target.localCenter.clone().applyQuaternion(skyConstellationLinesGroup.quaternion);
       const r = worldCenter.length() || 1;
@@ -1310,22 +1687,61 @@
       isTracking = false;
     }
 
+    function hideAllOrbitMarkers() {
+      orbitMarkerPool.forEach((m) => {
+        m.el.style.display = 'none';
+      });
+    }
+
+    function formatTimeLabelByMode(dateObj, mode) {
+      const hh = String(dateObj.getHours()).padStart(2, '0');
+      const mm = String(dateObj.getMinutes()).padStart(2, '0');
+      const ss = String(dateObj.getSeconds()).padStart(2, '0');
+      if (mode === 'second') return `${hh}:${mm}:${ss}`;
+      if (mode === 'minute') return `${hh}:${mm}`;
+      return `${hh}:00`;
+    }
+
+    // 4번 반영: 줌(FOV)에 따른 시간 간격(최대 줌인: 초당 / 약 35° 부근: 분당 / 기본·광각: 시간당)
+    function getOrbitIntervalModeAndStepMs(currentFov) {
+      if (currentFov <= 12) {
+        return { mode: 'second', stepMs: 1000 };
+      }
+      if (currentFov <= 40) {
+        return { mode: 'minute', stepMs: 60 * 1000 };
+      }
+      return { mode: 'hour', stepMs: 3600 * 1000 };
+    }
+
+    let activeOrbitMarkersCount = 0;
+
     function updateSelectedOrbitLine(item, baseDate) {
+      if (selectedConstellation || !item || !showOrbitAndConstellations) {
+        orbitLine.visible = false;
+        activeOrbitMarkersCount = 0;
+        hideAllOrbitMarkers();
+        return;
+      }
+
       const shouldShowOrbit = Boolean(
-        item &&
-        showOrbitAndConstellations &&
-        (item.groupType === 'moon' || item.key === 'Eris' || item.key === 'Pluto' || item.groupType === 'planet' || item.key === 'Moon' || item.key === 'Sun')
+        item.groupType === 'moon' ||
+        item.key === 'Eris' ||
+        item.key === 'Pluto' ||
+        item.groupType === 'planet' ||
+        item.key === 'Moon' ||
+        item.key === 'Sun'
       );
 
       if (!shouldShowOrbit) {
         orbitLine.visible = false;
+        activeOrbitMarkersCount = 0;
+        hideAllOrbitMarkers();
         return;
       }
 
       const points = [];
-      const isMoon = item.groupType === 'moon';
       const steps = 48;
-      const windowHours = isMoon ? 6 : 12;
+      const windowHours = item.groupType === 'moon' ? 6 : 12;
 
       for (let i = 0; i <= steps; i++) {
         const tRatio = i / steps - 0.5;
@@ -1340,6 +1756,81 @@
       orbitLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
       orbitLine.material.color.setHex(item.color);
       orbitLine.visible = true;
+
+      // 줌인된 상태에서 선택 천체의 시간별 위치 마커 + 화살표 계산
+      if (fovDeg > 55) {
+        activeOrbitMarkersCount = 0;
+        hideAllOrbitMarkers();
+        return;
+      }
+
+      const { mode, stepMs } = getOrbitIntervalModeAndStepMs(fovDeg);
+      const halfCount = Math.floor((MAX_ORBIT_MARKERS - 1) / 2);
+      const baseAlignedMs = Math.floor(baseDate.getTime() / stepMs) * stepMs;
+
+      let markerIdx = 0;
+      for (let k = -halfCount; k <= halfCount; k++) {
+        if (markerIdx >= MAX_ORBIT_MARKERS) break;
+        const tMs = baseAlignedMs + k * stepMs;
+        const dCurr = new Date(tMs);
+        const dNext = new Date(tMs + stepMs);
+
+        const tCurr = MakeTime(dCurr);
+        const tNext = MakeTime(dNext);
+
+        const equCurr = getBodyEquatorial(item, tCurr, dCurr);
+        const horCurr = Horizon(tCurr, observer, equCurr.ra, equCurr.dec, 'normal');
+
+        const equNext = getBodyEquatorial(item, tNext, dNext);
+        const horNext = Horizon(tNext, observer, equNext.ra, equNext.dec, 'normal');
+
+        const pCurr = altAzToVector3(horCurr.altitude, horCurr.azimuth, SKY_RADIUS);
+        const pNext = altAzToVector3(horNext.altitude, horNext.azimuth, SKY_RADIUS);
+
+        const slot = orbitMarkerPool[markerIdx];
+        slot.worldPos.copy(pCurr);
+        slot.pNextScreenWorld = pNext;
+        slot.timeSpan.textContent = formatTimeLabelByMode(dCurr, mode);
+        markerIdx++;
+      }
+
+      activeOrbitMarkersCount = markerIdx;
+      for (let i = activeOrbitMarkersCount; i < MAX_ORBIT_MARKERS; i++) {
+        orbitMarkerPool[i].el.style.display = 'none';
+      }
+    }
+
+    function updateOrbitMarkersScreenPos() {
+      if (activeOrbitMarkersCount === 0 || !orbitLine.visible) {
+        hideAllOrbitMarkers();
+        return;
+      }
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+
+      for (let i = 0; i < activeOrbitMarkersCount; i++) {
+        const slot = orbitMarkerPool[i];
+        const projCurr = slot.worldPos.clone().project(camera);
+        if (projCurr.z > 1 || projCurr.x < -1.15 || projCurr.x > 1.15 || projCurr.y < -1.15 || projCurr.y > 1.15) {
+          slot.el.style.display = 'none';
+          continue;
+        }
+        const sx = (projCurr.x * 0.5 + 0.5) * width;
+        const sy = (-projCurr.y * 0.5 + 0.5) * height;
+
+        let degAngle = 0;
+        if (slot.pNextScreenWorld) {
+          const projNext = slot.pNextScreenWorld.clone().project(camera);
+          const nx = (projNext.x * 0.5 + 0.5) * width;
+          const ny = (-projNext.y * 0.5 + 0.5) * height;
+          degAngle = rad2deg(Math.atan2(ny - sy, nx - sx));
+        }
+
+        slot.el.style.display = 'inline-flex';
+        slot.el.style.left = `${sx.toFixed(1)}px`;
+        slot.el.style.top = `${sy.toFixed(1)}px`;
+        slot.arrowSpan.style.transform = `rotate(${degAngle.toFixed(1)}deg)`;
+      }
     }
 
     const dateInput = document.getElementById('date-input');
@@ -1480,7 +1971,6 @@
         if (dragMode === 'zoom') {
           setFov(fovDeg + dy * 0.22);
         } else {
-          // 1번 반영: 드래그 감도 기준 0.12
           const zoomScale = THREE.MathUtils.clamp(fovDeg / 65, 0.14, 1.2);
           const sensitivity = 0.12 * zoomScale;
           const dYaw = -dx * sensitivity;
@@ -1492,6 +1982,39 @@
         }
       }
     });
+
+    function findNearestConstellationAtScreenPos(clickX, clickY) {
+      if (!showOrbitAndConstellations) return null;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      let bestName = null;
+      let bestDistPx = 28;
+      const worldPt = new THREE.Vector3();
+
+      CONSTELLATION_DEFS.forEach((cDef) => {
+        cDef.stars.forEach((s) => {
+          const decRad = deg2rad(s.dec);
+          const raRad = deg2rad(s.ra * 15);
+          worldPt.set(
+            SKY_RADIUS * 1.15 * Math.cos(decRad) * Math.cos(raRad),
+            SKY_RADIUS * 1.15 * Math.sin(decRad),
+            SKY_RADIUS * 1.15 * Math.cos(decRad) * Math.sin(raRad)
+          ).applyQuaternion(skyConstellationLinesGroup.quaternion);
+
+          const proj = worldPt.clone().project(camera);
+          if (proj.z > 1) return;
+          const sx = (proj.x * 0.5 + 0.5) * width;
+          const sy = (-proj.y * 0.5 + 0.5) * height;
+          const d = Math.hypot(sx - clickX, sy - clickY);
+          if (d < bestDistPx) {
+            bestDistPx = d;
+            bestName = cDef.name;
+          }
+        });
+      });
+
+      return bestName;
+    }
 
     function handlePointerRelease(e) {
       const wasTap = didTapCandidate && activePointers.size === 1 && e.button === 0;
@@ -1523,7 +2046,15 @@
             if (hitMeta) {
               searchInput.value = hitMeta.shortName;
             }
+            recordRecentSearch({ kind: 'body', key: hitKey });
             selectAndTrackBody(hitKey, true, true, null);
+          } else {
+            const hitConstellation = findNearestConstellationAtScreenPos(releaseX, releaseY);
+            if (hitConstellation) {
+              searchInput.value = hitConstellation;
+              recordRecentSearch({ kind: 'constellation', key: hitConstellation });
+              focusConstellationByName(hitConstellation);
+            }
           }
         }
       } else if (activePointers.size === 1) {
@@ -1554,7 +2085,7 @@
       const skyQuat = new THREE.Quaternion().setFromUnitVectors(v1, v2);
       skyConstellationStarsGroup.quaternion.copy(skyQuat);
       skyConstellationLinesGroup.quaternion.copy(skyQuat);
-      milkyWayGroup.quaternion.copy(skyQuat);
+      milkyWayGroup.quaternion.copy(skyQuat).multiply(mwAlignQuat);
     }
 
     function updateConstellationLabelsScreenPos() {
@@ -1578,9 +2109,24 @@
       });
     }
 
+    function updateCelestialSpinAndRings(dateObj) {
+      const hours = dateObj.getTime() / 3600000;
+      bodyMeshes.forEach((entry, key) => {
+        entry.visibleMesh.rotation.y = (hours * 0.25) % (Math.PI * 2);
+        if (key === 'Saturn' && entry.ringGroup) {
+          const tiltPhase = hours * 0.0004;
+          entry.ringGroup.rotation.x = deg2rad(26.7) + Math.sin(tiltPhase) * deg2rad(8);
+          entry.ringGroup.rotation.z = Math.cos(tiltPhase * 0.7) * deg2rad(12);
+          entry.ringGroup.rotation.y = (hours * 0.4) % (Math.PI * 2);
+        }
+      });
+    }
+
     function updateCelestialPositions() {
       const astroTime = MakeTime(observerDate);
+      updateSkyColorsBySun(astroTime);
       updateSkySphereRotation(astroTime);
+      updateCelestialSpinAndRings(observerDate);
 
       TARGET_BODIES.forEach((item) => {
         const equ = getBodyEquatorial(item, astroTime, observerDate);
@@ -1590,8 +2136,8 @@
         const entry = bodyMeshes.get(item.key);
         entry.group.position.copy(pos);
 
-        entry.visibleMesh.material.opacity = hor.altitude >= 0 ? 1.0 : 0.45;
-        entry.visibleMesh.material.transparent = hor.altitude < 0;
+        entry.visibleMesh.material.transparent = false;
+        entry.visibleMesh.material.opacity = 1.0;
 
         computedCoords.set(item.key, {
           alt: hor.altitude,
@@ -1618,6 +2164,8 @@
         }
       } else {
         orbitLine.visible = false;
+        activeOrbitMarkersCount = 0;
+        hideAllOrbitMarkers();
         if (!selectedConstellation) {
           selectedNameEl.textContent = '없음 (실시간 하늘 탐색 중)';
           selectedCoordsEl.textContent = '고도: --° · 방위각: --°';
@@ -1669,7 +2217,7 @@
 
       if (!isTracking && dragMode === 'none') {
         if (sensorEnabled && sensorHasData) {
-          const smoothFactor = 1 - Math.exp(-dtSec * 10);
+          const smoothFactor = 1 - Math.exp(-dtSec * 8.0);
           const dYaw = shortestAngleDeltaDeg(yawDeg, targetSensorYawDeg);
           const dPitch = targetSensorPitchDeg - pitchDeg;
           yawDeg = (yawDeg + dYaw * smoothFactor + 360) % 360;
@@ -1687,6 +2235,7 @@
       camera.lookAt(lookTarget);
       renderer.render(scene, camera);
       updateConstellationLabelsScreenPos();
+      updateOrbitMarkersScreenPos();
     }
 
     window.addEventListener('resize', () => {
