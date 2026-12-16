@@ -302,7 +302,6 @@
       color: #fbcfe8;
     }
 
-    /* 겹친 천체 선택 팝업 */
     #overlap-picker-modal {
       display: none;
       position: fixed;
@@ -341,7 +340,6 @@
       background: rgba(56, 189, 248, 0.18);
     }
 
-    /* 오른쪽 천체 상세 정보 패널: 정보 칸만큼만 높이 차지 */
     #body-info-drawer {
       display: none;
       position: fixed;
@@ -642,7 +640,7 @@
           <option value="14400">14400배속 (4시간/초)</option>
         </select>
         <button id="now-btn">현재 시각</button>
-        <button id="sensor-btn" class="primary">가속도·자이로 센서 ON</button>
+        <button id="sensor-btn" class="primary">나침반·가속도·자이로 ON</button>
         <button id="cal-btn" class="cal">8자 축 보정</button>
       </div>
     </div>
@@ -684,9 +682,9 @@
 
   <div class="cal-modal" id="cal-modal">
     <div class="cal-card">
-      <div style="font-weight: 700; font-size: 16px;">8자 궤적 가속도·자이로 축 보정</div>
+      <div style="font-weight: 700; font-size: 16px;">8자 궤적 나침반·가속도·자이로 보정</div>
       <div style="color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.5;">
-        휴대폰을 공중에서 아래 <strong>8자</strong> 모양으로 여러 바퀴 천천히 회전해 주세요. 가로·세로 축과 방위를 정렬합니다.
+        휴대폰을 공중에서 아래 <strong>8자</strong> 모양으로 여러 바퀴 천천히 회전해 주세요. 나침반 방위와 가로·세로 축을 정렬합니다.
       </div>
       <svg class="cal-figure" viewBox="0 0 160 90" fill="none">
         <path
@@ -717,7 +715,7 @@
         <button id="orbit-toggle-btn" class="primary">궤적 및 별자리 표시 ON</button>
       </div>
       <div class="help-text">
-        줌 60°: 1시간 단위 궤적 · 줌 40°: 10분 단위 궤적 · 가속도+자이로 가로/세로 동기화
+        줌 61°~31°: 1시간 단위 · 줌 11° 이하: 10분 단위 · 나침반+가속도+자이로 융합
       </div>
     </div>
 
@@ -850,6 +848,7 @@
           ['평균 밀도', '1.326 g/cm³'],
           ['표면 중력', '24.79 m/s²'],
           ['탈출 속도', '59.5 km/s'],
+          ['주요 특징', '남반구 대적반(Great Red Spot) 고기압 소용돌이'],
           ['주요 위성', '이오, 유로파, 가니메데, 칼리스토 외 다수']
         ],
         orbital: [
@@ -870,6 +869,7 @@
           ['평균 밀도', '0.687 g/cm³'],
           ['표면 중력', '10.44 m/s²'],
           ['탈출 속도', '35.5 km/s'],
+          ['고리 구조', 'A고리와 B고리 사이 카시니 간극(Cassini Division)'],
           ['주요 위성', '타이탄, 엔셀라두스, 레아, 디오네, 테티스, 미마스 외']
         ],
         orbital: [
@@ -2245,13 +2245,14 @@
     let selectedConstellation = null;
     let isTracking = false;
 
-    // 가속도계 + 자이로스코프 통합 상태
+    // 나침반(지자기) + 가속도계 + 자이로스코프 통합 상태
     let sensorEnabled = false;
     let sensorHasData = false;
     let targetSensorYawDeg = 180;
     let targetSensorPitchDeg = 18;
     let filteredAzDeg = null;
     let filteredAltDeg = null;
+    let compassAzDeg = null;
     let gyroYawRateDegPerSec = 0;
     let gyroPitchRateDegPerSec = 0;
     let accelNormG = 1.0;
@@ -2298,7 +2299,6 @@
 
     document.getElementById('overlap-close-btn').addEventListener('click', closeOverlapPicker);
 
-    // 정보창 및 겹친 천체 선택창 외 바탕/다른 버튼/입력창 조작 시 닫기
     document.addEventListener('pointerdown', (e) => {
       if (bodyInfoDrawer.classList.contains('open') && !bodyInfoDrawer.contains(e.target)) {
         closeInfoDrawer();
@@ -2585,63 +2585,152 @@
     milkyWayGroup.quaternion.copy(mwAlignQuat);
     scene.add(milkyWayGroup);
 
+    // 목성 대적반 및 행성별 텍스처 생성
     function createCelestialDetailTexture(styleType, baseHex) {
       const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 128;
+      canvas.width = 512;
+      canvas.height = 256;
       const ctx = canvas.getContext('2d');
       const baseColor = '#' + baseHex.toString(16).padStart(6, '0');
       ctx.fillStyle = baseColor;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      if (styleType === 'jupiter' || styleType === 'saturn') {
-        const bands = styleType === 'jupiter'
-          ? ['rgba(180,115,65,0.45)', 'rgba(255,235,205,0.35)', 'rgba(150,85,45,0.45)', 'rgba(240,210,175,0.3)']
-          : ['rgba(205,175,115,0.35)', 'rgba(255,242,200,0.3)', 'rgba(180,148,92,0.35)', 'rgba(245,228,185,0.25)'];
-        for (let i = 0; i < 14; i++) {
+      if (styleType === 'jupiter') {
+        const bands = [
+          'rgba(172, 102, 54, 0.48)',
+          'rgba(255, 238, 210, 0.42)',
+          'rgba(148, 78, 42, 0.52)',
+          'rgba(245, 214, 176, 0.36)',
+          'rgba(188, 118, 68, 0.45)',
+          'rgba(250, 232, 204, 0.38)'
+        ];
+        for (let i = 0; i < 16; i++) {
           ctx.fillStyle = bands[i % bands.length];
-          const y = (i / 14) * canvas.height;
-          ctx.fillRect(0, y, canvas.width, canvas.height / 14);
+          const y = (i / 16) * canvas.height;
+          ctx.fillRect(0, y, canvas.width, canvas.height / 16 + 1);
         }
-        if (styleType === 'jupiter') {
-          ctx.fillStyle = 'rgba(195, 78, 52, 0.72)';
-          ctx.beginPath();
-          ctx.ellipse(165, 80, 18, 10, 0, 0, Math.PI * 2);
-          ctx.fill();
+
+        // 목성 대적반 (남반구 위도 ~22°S 부근, y ≈ 168px)
+        const grsX = 330;
+        const grsY = 168;
+        const grsRx = 38;
+        const grsRy = 21;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 240, 215, 0.55)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(grsX, grsY, grsRx + 6, grsRy + 4, -0.05, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const grsGrad = ctx.createRadialGradient(grsX - 5, grsY - 3, 4, grsX, grsY, grsRx);
+        grsGrad.addColorStop(0, 'rgba(224, 92, 56, 0.96)');
+        grsGrad.addColorStop(0.58, 'rgba(196, 68, 42, 0.90)');
+        grsGrad.addColorStop(0.85, 'rgba(232, 134, 86, 0.72)');
+        grsGrad.addColorStop(1, 'rgba(196, 68, 42, 0)');
+        ctx.fillStyle = grsGrad;
+        ctx.beginPath();
+        ctx.ellipse(grsX, grsY, grsRx, grsRy, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 대적반 내부 소용돌이 결
+        ctx.strokeStyle = 'rgba(255, 214, 182, 0.52)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(grsX, grsY, grsRx * 0.58, grsRy * 0.52, -0.05, 0.3, Math.PI * 1.75);
+        ctx.stroke();
+        ctx.restore();
+      } else if (styleType === 'saturn') {
+        const bands = [
+          'rgba(205, 175, 115, 0.38)',
+          'rgba(255, 242, 200, 0.32)',
+          'rgba(180, 148, 92, 0.38)',
+          'rgba(245, 228, 185, 0.28)'
+        ];
+        for (let i = 0; i < 16; i++) {
+          ctx.fillStyle = bands[i % bands.length];
+          const y = (i / 16) * canvas.height;
+          ctx.fillRect(0, y, canvas.width, canvas.height / 16);
         }
       } else if (styleType === 'mars') {
         ctx.fillStyle = 'rgba(120, 35, 25, 0.42)';
         for (let i = 0; i < 16; i++) {
           ctx.beginPath();
-          ctx.ellipse(Math.random() * 256, Math.random() * 128, 10 + Math.random() * 24, 6 + Math.random() * 14, Math.random(), 0, Math.PI * 2);
+          ctx.ellipse(Math.random() * 512, Math.random() * 256, 20 + Math.random() * 48, 12 + Math.random() * 28, Math.random(), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.fillStyle = 'rgba(255, 250, 245, 0.75)';
-        ctx.fillRect(0, 0, 256, 8);
+        ctx.fillRect(0, 0, 512, 16);
       } else if (styleType === 'crater' || styleType === 'icy_rock' || styleType === 'rocky') {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
         for (let i = 0; i < 28; i++) {
           ctx.beginPath();
-          ctx.arc(Math.random() * 256, Math.random() * 128, 3 + Math.random() * 9, 0, Math.PI * 2);
+          ctx.arc(Math.random() * 512, Math.random() * 256, 6 + Math.random() * 18, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (styleType === 'io') {
         for (let i = 0; i < 14; i++) {
           ctx.fillStyle = i % 2 === 0 ? 'rgba(217, 119, 6, 0.35)' : 'rgba(254, 249, 195, 0.35)';
           ctx.beginPath();
-          ctx.arc(Math.random() * 256, Math.random() * 128, 5 + Math.random() * 10, 0, Math.PI * 2);
+          ctx.arc(Math.random() * 512, Math.random() * 256, 10 + Math.random() * 20, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (styleType === 'venus' || styleType === 'titan' || styleType === 'ice' || styleType === 'neptune') {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
         for (let i = 0; i < 10; i++) {
-          ctx.fillRect(0, i * 13 + Math.sin(i) * 3, 256, 5);
+          ctx.fillRect(0, i * 26 + Math.sin(i) * 6, 512, 10);
         }
       }
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
+    // 토성 고리(카시니 간극 포함) 텍스처 생성
+    function createSaturnRingWithCassiniTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, size, size);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const maxR = size * 0.49;
+
+      // 방사형 고리 띠: C고리 -> B고리 -> 카시니 간극(어두운 틈) -> A고리
+      const ringStops = [
+        [0.54, 'rgba(0, 0, 0, 0)'],
+        [0.56, 'rgba(175, 152, 112, 0.35)'],
+        [0.62, 'rgba(226, 198, 148, 0.78)'],
+        [0.74, 'rgba(246, 224, 178, 0.92)'],
+        [0.775, 'rgba(220, 192, 142, 0.72)'],
+        // 카시니 간극 구간 (약 0.785 ~ 0.825)
+        [0.788, 'rgba(12, 15, 24, 0.12)'],
+        [0.805, 'rgba(8, 11, 18, 0.04)'],
+        [0.822, 'rgba(12, 15, 24, 0.14)'],
+        // A고리 구간 (약 0.825 ~ 0.96)
+        [0.832, 'rgba(218, 195, 155, 0.74)'],
+        [0.91, 'rgba(210, 188, 148, 0.66)'],
+        [0.955, 'rgba(186, 165, 130, 0.36)'],
+        [0.98, 'rgba(0, 0, 0, 0)']
+      ];
+
+      const grad = ctx.createRadialGradient(cx, cy, maxR * 0.54, cx, cy, maxR);
+      ringStops.forEach(([pos, col]) => {
+        grad.addColorStop(THREE.MathUtils.clamp(pos, 0, 1), col);
+      });
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+      ctx.arc(cx, cy, maxR * 0.54, 0, Math.PI * 2, true);
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(canvas);
       return tex;
     }
 
@@ -2896,35 +2985,38 @@
       }
     }
 
-    // 자이로스코프 + 나침반 + 화면 방향(가로/세로) 통합 처리
+    // 나침반(지자기) + 자이로스코프 + 가속도계 + 화면 방향(가로/세로) 통합 처리
     function handleDeviceOrientation(event) {
       if (!sensorEnabled) return;
       if (event.beta === null && event.gamma === null && event.alpha === null) return;
 
       const screenAngle = getScreenOrientationAngleDeg();
       if (lastOrientationAngle !== null && lastOrientationAngle !== screenAngle) {
-        // 가로·세로 회전 직후 필터 버퍼를 재동기화해 급격한 축 튐 방지
         filteredAzDeg = null;
         filteredAltDeg = null;
       }
       lastOrientationAngle = screenAngle;
 
-      // 가속도가 극심한 충격 수준(> 2.6g)일 때는 일시적 스파이크 억제
       if (accelNormG > 2.6) {
         return;
       }
 
+      // 나침반(지자기 센서) 방위각 추출 우선 적용
       let rawAzDeg = null;
       if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
-        rawAzDeg = (((event.webkitCompassHeading + screenAngle) % 360) + 360) % 360;
+        compassAzDeg = (((event.webkitCompassHeading + screenAngle) % 360) + 360) % 360;
+        rawAzDeg = compassAzDeg;
       } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
-        rawAzDeg = ((((360 - event.alpha) + screenAngle) % 360) + 360) % 360;
+        const alphaAz = ((((360 - event.alpha) + screenAngle) % 360) + 360) % 360;
+        if (event.absolute === true || compassAzDeg === null) {
+          compassAzDeg = alphaAz;
+        }
+        rawAzDeg = compassAzDeg;
       }
 
       const beta = typeof event.beta === 'number' && !Number.isNaN(event.beta) ? event.beta : 90;
       const gamma = typeof event.gamma === 'number' && !Number.isNaN(event.gamma) ? event.gamma : 0;
 
-      // 가로 모드(90°, 270°)와 세로 모드(0°, 180°)에 맞춘 고도(pitch) 투영
       let effectivePitchFromSensors = pitchDeg;
       if (screenAngle === 90) {
         effectivePitchFromSensors = THREE.MathUtils.clamp(-gamma, -89.9, 89.9);
@@ -2958,13 +3050,16 @@
       const deltaFromFilteredAz = shortestAngleDeltaDeg(filteredAzDeg, calibratedAz);
       const deltaFromFilteredAlt = calibratedAlt - filteredAltDeg;
 
-      // 자이로 각속도 한계를 크게 벗어나는 이상 점프(튐) 필터링
-      const maxAllowedJump = Math.max(SENSOR_MAX_STEP_DEG, (Math.abs(gyroYawRateDegPerSec) + Math.abs(gyroPitchRateDegPerSec)) * 0.25 + 6.0);
+      // 지자기 방위 순간 튐(자철석·구조물 간섭 등) 방지: 자이로 회전율과 함께 검증
+      const maxAllowedJump = Math.max(
+        SENSOR_MAX_STEP_DEG,
+        (Math.abs(gyroYawRateDegPerSec) + Math.abs(gyroPitchRateDegPerSec)) * 0.25 + 6.0
+      );
       if (Math.abs(deltaFromFilteredAz) > maxAllowedJump || Math.abs(deltaFromFilteredAlt) > maxAllowedJump) {
         return;
       }
 
-      const alphaFilter = 0.24;
+      const alphaFilter = 0.26;
       filteredAzDeg = (((filteredAzDeg + deltaFromFilteredAz * alphaFilter) % 360) + 360) % 360;
       filteredAltDeg = THREE.MathUtils.clamp(filteredAltDeg + deltaFromFilteredAlt * alphaFilter, -89.9, 89.9);
 
@@ -2996,11 +3091,12 @@
         }
         filteredAzDeg = null;
         filteredAltDeg = null;
+        compassAzDeg = null;
         lastOrientationAngle = getScreenOrientationAngleDeg();
         window.addEventListener('deviceorientation', handleDeviceOrientation, true);
         window.addEventListener('devicemotion', handleDeviceMotion, true);
         sensorEnabled = true;
-        sensorBtn.textContent = '가속도·자이로 센서 OFF';
+        sensorBtn.textContent = '나침반·가속도·자이로 OFF';
       } catch (err) {
         sensorEnabled = false;
       }
@@ -3013,7 +3109,8 @@
       sensorHasData = false;
       filteredAzDeg = null;
       filteredAltDeg = null;
-      sensorBtn.textContent = '가속도·자이로 센서 ON';
+      compassAzDeg = null;
+      sensorBtn.textContent = '나침반·가속도·자이로 ON';
     }
 
     sensorBtn.addEventListener('click', async () => {
@@ -3299,7 +3396,7 @@
       } else {
         const detailTex = createCelestialDetailTexture(item.styleType, item.color);
         const visibleMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(item.radius, 28, 28),
+          new THREE.SphereGeometry(item.radius, 32, 32),
           new THREE.MeshBasicMaterial({
             color: 0xffffff,
             map: detailTex,
@@ -3312,13 +3409,15 @@
 
         if (item.hasVisibleRing) {
           ringGroup = new THREE.Group();
-          const ringGeo = new THREE.RingGeometry(item.radius * 1.32, item.radius * 2.28, 64);
+          const ringTex = createSaturnRingWithCassiniTexture();
+          const ringGeo = new THREE.RingGeometry(item.radius * 1.28, item.radius * 2.38, 72);
           ringGeo.rotateX(Math.PI / 2);
           const ringMat = new THREE.MeshBasicMaterial({
-            color: 0xfde68a,
+            map: ringTex,
             side: THREE.DoubleSide,
-            transparent: false,
-            opacity: 1.0
+            transparent: true,
+            opacity: 0.96,
+            depthWrite: false
           });
           const ringMesh = new THREE.Mesh(ringGeo, ringMat);
           ringGroup.add(ringMesh);
@@ -3458,12 +3557,12 @@
       return `${hh}:00`;
     }
 
-    // 줌(FOV)에 따른 궤적 시간 간격 계산:
-    // FOV 40° 이하 -> 10분 단위, FOV 60° 이상 -> 1시간(60분) 단위
+    // 줌(FOV)별 위치 표현 간격:
+    // FOV 11° 이하 -> 10분 단위, FOV 31°~61°(및 그 이상) -> 1시간(60분) 단위
     function getOrbitStepMinutesByFov(currentFov) {
-      if (currentFov <= 40) return 10;
-      if (currentFov >= 60) return 60;
-      const ratio = (currentFov - 40) / 20; // 0.0 (40°) ~ 1.0 (60°)
+      if (currentFov <= 11) return 10;
+      if (currentFov >= 31) return 60;
+      const ratio = (currentFov - 11) / 20; // 11° -> 0.0 (10분), 31° -> 1.0 (60분)
       return Math.round(10 + ratio * 50);
     }
 
@@ -3678,7 +3777,7 @@
       pitchVel = 0;
 
       if (activePointers.size === 1) {
-        didTapCandidate = (e.button === 0);
+        didTapCandidate = (e.button === 0 || e.pointerType === 'touch');
         movedTotal = 0;
         didActualDragMove = false;
         lastSinglePos = { x: e.clientX, y: e.clientY };
@@ -3690,6 +3789,7 @@
       } else if (activePointers.size >= 2) {
         didTapCandidate = false;
         didActualDragMove = false;
+        stopTracking();
         dragMode = 'pinch';
         lastPinchDist = getPinchDistance();
       }
@@ -3728,16 +3828,22 @@
           setFov(fovDeg + dy * 0.22);
         } else {
           const zoomScale = THREE.MathUtils.clamp(fovDeg / 65, 0.14, 1.2);
-          const sensitivity = 0.12 * zoomScale;
+          const sensitivity = 0.14 * zoomScale;
           const dYaw = -dx * sensitivity;
           const dPitch = dy * sensitivity;
           yawDeg = (yawDeg + dYaw + 360) % 360;
           pitchDeg = THREE.MathUtils.clamp(pitchDeg + dPitch, -89.9, 89.9);
 
+          // 휴대폰 화면 이동 시 센서 목표 기준도 함께 동기화해 손을 떼었을 때 원위치로 끌려가는 현상 방지
+          if (sensorEnabled && sensorHasData) {
+            targetSensorYawDeg = yawDeg;
+            targetSensorPitchDeg = pitchDeg;
+          }
+
           if (movedTotal > CLICK_THRESHOLD_PX && stepDist > 0.5) {
             didActualDragMove = true;
-            yawVel = dYaw * 0.48;
-            pitchVel = dPitch * 0.48;
+            yawVel = dYaw * 0.45;
+            pitchVel = dPitch * 0.45;
           } else {
             yawVel = 0;
             pitchVel = 0;
@@ -3843,7 +3949,7 @@
     }
 
     function handlePointerRelease(e) {
-      const wasTap = didTapCandidate && !didActualDragMove && movedTotal <= CLICK_THRESHOLD_PX && activePointers.size === 1 && e.button === 0;
+      const wasTap = didTapCandidate && !didActualDragMove && movedTotal <= CLICK_THRESHOLD_PX && activePointers.size === 1 && (e.button === 0 || e.pointerType === 'touch');
       const releaseX = e.clientX;
       const releaseY = e.clientY;
 
