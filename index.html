@@ -631,7 +631,7 @@
       <div class="controls-grid">
         <label>날짜 <input type="date" id="date-input" /></label>
         <label>시각 <input type="time" id="time-input" step="60" /></label>
-        <button id="play-btn" class="primary">일시정지 (1x)</button>
+        <button id="play-btn" class="primary">재생중 (1x)</button>
         <select id="speed-select" title="시간 배속">
           <option value="1" selected>1배속 (실시간)</option>
           <option value="120">120배속 (2분/초)</option>
@@ -715,7 +715,7 @@
         <button id="orbit-toggle-btn" class="primary">궤적 및 별자리 표시 ON</button>
       </div>
       <div class="help-text">
-        줌 61°~31°: 1시간 단위 · 줌 11° 이하: 10분 단위 · 나침반+가속도+자이로 융합
+        줌 61°~31°: 1시간 단위 · 줌 11° 이하: 10분 단위 · 360° 전체 궤도 · 소행성대 &amp; 트로이군
       </div>
     </div>
 
@@ -908,6 +908,7 @@
           ['질량', '1.024 × 10²⁶ kg'],
           ['평균 밀도', '1.638 g/cm³'],
           ['표면 중력', '11.15 m/s²'],
+          ['주요 특징', '남반구 대흑점(Great Dark Spot) 대기 소용돌이'],
           ['주요 위성', '트리톤 외 다수']
         ],
         orbital: [
@@ -925,7 +926,7 @@
         physical: [
           ['지름', '1,392,700 km (지구의 약 109배)'],
           ['질량', '1.9885 × 10³⁰ kg (지구의 약 333,000배)'],
-          ['표면 온도', '약 5,500–5,778 K'],
+          ['표면 온도', '약 5,500–5,778 K (흑점 본영 약 3,500–4,200 K)'],
           ['중심 온도', '약 1,500만 K']
         ],
         orbital: [
@@ -2245,7 +2246,6 @@
     let selectedConstellation = null;
     let isTracking = false;
 
-    // 나침반(지자기) + 가속도계 + 자이로스코프 통합 상태
     let sensorEnabled = false;
     let sensorHasData = false;
     let targetSensorYawDeg = 180;
@@ -2585,7 +2585,57 @@
     milkyWayGroup.quaternion.copy(mwAlignQuat);
     scene.add(milkyWayGroup);
 
-    // 목성 대적반 및 행성별 텍스처 생성
+    // 화성-목성 소행성대 & 트로이 소행성군(L4/L5) 그래픽 생성
+    const asteroidBeltGroup = new THREE.Group();
+    const beltPositions = [];
+    const beltColors = [];
+    const mainBeltCount = 420;
+    for (let i = 0; i < mainBeltCount; i++) {
+      const lonRad = (i / mainBeltCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.06;
+      const latRad = THREE.MathUtils.degToRad((Math.random() - 0.5) * 8.0);
+      const r = SKY_RADIUS * 1.06;
+      const p = new THREE.Vector3(
+        r * Math.cos(latRad) * Math.cos(lonRad),
+        r * Math.sin(latRad),
+        r * Math.cos(latRad) * Math.sin(lonRad)
+      );
+      beltPositions.push(p.x, p.y, p.z);
+      beltColors.push(0.62, 0.66, 0.72);
+    }
+
+    // 목성 트로이 소행성군 그래픽 (L4: +60°, L5: -60° 군집)
+    const trojanClusters = [60, -60];
+    trojanClusters.forEach((offsetDeg) => {
+      const centerRad = THREE.MathUtils.degToRad(offsetDeg);
+      for (let j = 0; j < 75; j++) {
+        const spreadLon = ((Math.random() - 0.5) * 26) * (Math.PI / 180);
+        const spreadLat = ((Math.random() - 0.5) * 9) * (Math.PI / 180);
+        const lonRad = centerRad + spreadLon;
+        const r = SKY_RADIUS * 1.07;
+        const p = new THREE.Vector3(
+          r * Math.cos(spreadLat) * Math.cos(lonRad),
+          r * Math.sin(spreadLat),
+          r * Math.cos(spreadLat) * Math.sin(lonRad)
+        );
+        beltPositions.push(p.x, p.y, p.z);
+        beltColors.push(0.96, 0.76, 0.45);
+      }
+    });
+
+    const beltGeo = new THREE.BufferGeometry();
+    beltGeo.setAttribute('position', new THREE.Float32BufferAttribute(beltPositions, 3));
+    beltGeo.setAttribute('color', new THREE.Float32BufferAttribute(beltColors, 3));
+    const beltMat = new THREE.PointsMaterial({
+      size: 2.1,
+      sizeAttenuation: false,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.68
+    });
+    asteroidBeltGroup.add(new THREE.Points(beltGeo, beltMat));
+    scene.add(asteroidBeltGroup);
+
+    // 태양 흑점 · 목성 대적반 · 해왕성 대흑점 · 토성 카시니 간극 텍스처
     function createCelestialDetailTexture(styleType, baseHex) {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
@@ -2595,7 +2645,38 @@
       ctx.fillStyle = baseColor;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      if (styleType === 'jupiter') {
+      if (styleType === 'sun') {
+        // 태양 광구 밝기 그라데이션 + 흑점(본영/반영)
+        const sunGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        sunGrad.addColorStop(0, 'rgba(255, 210, 60, 0.35)');
+        sunGrad.addColorStop(0.5, 'rgba(255, 245, 160, 0.25)');
+        sunGrad.addColorStop(1, 'rgba(255, 210, 60, 0.35)');
+        ctx.fillStyle = sunGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const sunspots = [
+          { x: 145, y: 108, rx: 14, ry: 10 },
+          { x: 168, y: 114, rx: 8, ry: 6 },
+          { x: 288, y: 146, rx: 16, ry: 11 },
+          { x: 312, y: 140, rx: 9, ry: 7 },
+          { x: 410, y: 96, rx: 11, ry: 8 }
+        ];
+        sunspots.forEach((sp) => {
+          const penGrad = ctx.createRadialGradient(sp.x, sp.y, sp.rx * 0.25, sp.x, sp.y, sp.rx * 1.45);
+          penGrad.addColorStop(0, 'rgba(24, 12, 4, 0.96)');
+          penGrad.addColorStop(0.55, 'rgba(92, 34, 8, 0.82)');
+          penGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+          ctx.fillStyle = penGrad;
+          ctx.beginPath();
+          ctx.ellipse(sp.x, sp.y, sp.rx * 1.45, sp.ry * 1.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(15, 7, 2, 0.96)';
+          ctx.beginPath();
+          ctx.ellipse(sp.x, sp.y, sp.rx * 0.55, sp.ry * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (styleType === 'jupiter') {
         const bands = [
           'rgba(172, 102, 54, 0.48)',
           'rgba(255, 238, 210, 0.42)',
@@ -2610,7 +2691,7 @@
           ctx.fillRect(0, y, canvas.width, canvas.height / 16 + 1);
         }
 
-        // 목성 대적반 (남반구 위도 ~22°S 부근, y ≈ 168px)
+        // 목성 대적반
         const grsX = 330;
         const grsY = 168;
         const grsRx = 38;
@@ -2633,13 +2714,38 @@
         ctx.ellipse(grsX, grsY, grsRx, grsRy, -0.05, 0, Math.PI * 2);
         ctx.fill();
 
-        // 대적반 내부 소용돌이 결
         ctx.strokeStyle = 'rgba(255, 214, 182, 0.52)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.ellipse(grsX, grsY, grsRx * 0.58, grsRy * 0.52, -0.05, 0.3, Math.PI * 1.75);
         ctx.stroke();
         ctx.restore();
+      } else if (styleType === 'neptune') {
+        // 해왕성 대기 줄무늬 + 남반구 대흑점(Great Dark Spot)
+        for (let i = 0; i < 12; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(29, 78, 216, 0.28)' : 'rgba(147, 197, 253, 0.16)';
+          ctx.fillRect(0, (i / 12) * canvas.height, canvas.width, canvas.height / 12 + 1);
+        }
+
+        const gdsX = 250;
+        const gdsY = 166;
+        const gdsRx = 30;
+        const gdsRy = 17;
+
+        const gdsGrad = ctx.createRadialGradient(gdsX, gdsY, 3, gdsX, gdsY, gdsRx);
+        gdsGrad.addColorStop(0, 'rgba(11, 24, 78, 0.96)');
+        gdsGrad.addColorStop(0.65, 'rgba(20, 44, 122, 0.85)');
+        gdsGrad.addColorStop(1, 'rgba(37, 99, 235, 0)');
+        ctx.fillStyle = gdsGrad;
+        ctx.beginPath();
+        ctx.ellipse(gdsX, gdsY, gdsRx, gdsRy, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 대흑점 가장자리 밝은 메탄 권운
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(gdsX + 12, gdsY - 12, 12, 3.5, 0.12, 0, Math.PI * 2);
+        ctx.fill();
       } else if (styleType === 'saturn') {
         const bands = [
           'rgba(205, 175, 115, 0.38)',
@@ -2675,7 +2781,7 @@
           ctx.arc(Math.random() * 512, Math.random() * 256, 10 + Math.random() * 20, 0, Math.PI * 2);
           ctx.fill();
         }
-      } else if (styleType === 'venus' || styleType === 'titan' || styleType === 'ice' || styleType === 'neptune') {
+      } else if (styleType === 'venus' || styleType === 'titan' || styleType === 'ice') {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
         for (let i = 0; i < 10; i++) {
           ctx.fillRect(0, i * 26 + Math.sin(i) * 6, 512, 10);
@@ -2688,7 +2794,6 @@
       return tex;
     }
 
-    // 토성 고리(카시니 간극 포함) 텍스처 생성
     function createSaturnRingWithCassiniTexture() {
       const size = 512;
       const canvas = document.createElement('canvas');
@@ -2701,18 +2806,15 @@
       const cy = size / 2;
       const maxR = size * 0.49;
 
-      // 방사형 고리 띠: C고리 -> B고리 -> 카시니 간극(어두운 틈) -> A고리
       const ringStops = [
         [0.54, 'rgba(0, 0, 0, 0)'],
         [0.56, 'rgba(175, 152, 112, 0.35)'],
         [0.62, 'rgba(226, 198, 148, 0.78)'],
         [0.74, 'rgba(246, 224, 178, 0.92)'],
         [0.775, 'rgba(220, 192, 142, 0.72)'],
-        // 카시니 간극 구간 (약 0.785 ~ 0.825)
         [0.788, 'rgba(12, 15, 24, 0.12)'],
         [0.805, 'rgba(8, 11, 18, 0.04)'],
         [0.822, 'rgba(12, 15, 24, 0.14)'],
-        // A고리 구간 (약 0.825 ~ 0.96)
         [0.832, 'rgba(218, 195, 155, 0.74)'],
         [0.91, 'rgba(210, 188, 148, 0.66)'],
         [0.955, 'rgba(186, 165, 130, 0.36)'],
@@ -2809,14 +2911,14 @@
     const orbitLineMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.75
+      opacity: 0.78
     });
     const orbitLine = new THREE.Line(orbitLineGeo, orbitLineMat);
     orbitLine.visible = false;
     scene.add(orbitLine);
 
     const orbitMarkerPool = [];
-    const MAX_ORBIT_MARKERS = 36;
+    const MAX_ORBIT_MARKERS = 48;
     for (let i = 0; i < MAX_ORBIT_MARKERS; i++) {
       const el = document.createElement('div');
       el.className = 'orbit-time-marker';
@@ -2926,7 +3028,8 @@
     const orbitAndConstToggleBtn = document.getElementById('orbit-toggle-btn');
 
     function updatePlayButtonLabel() {
-      playBtn.textContent = isPlaying ? `일시정지 (${speedMultiplier}x)` : `재생 (${speedMultiplier}x)`;
+      playBtn.textContent = isPlaying ? `재생중 (${speedMultiplier}x)` : `정지중 (${speedMultiplier}x)`;
+      playBtn.className = isPlaying ? 'primary' : 'stop';
     }
 
     function updateOrbitAndConstellationButtonLabel() {
@@ -2934,6 +3037,7 @@
         ? '궤적 및 별자리 표시 ON'
         : '궤적 및 별자리 표시 OFF';
       skyConstellationLinesGroup.visible = showOrbitAndConstellations;
+      asteroidBeltGroup.visible = showOrbitAndConstellations;
       constellationLabelEntries.forEach((entry) => {
         entry.el.style.display = showOrbitAndConstellations ? 'block' : 'none';
       });
@@ -2964,7 +3068,6 @@
       return 0;
     }
 
-    // 가속도계 이벤트: 기기 흔들림·충격 및 자이로 회전율 보조 감지
     function handleDeviceMotion(event) {
       if (!sensorEnabled) return;
 
@@ -2985,7 +3088,6 @@
       }
     }
 
-    // 나침반(지자기) + 자이로스코프 + 가속도계 + 화면 방향(가로/세로) 통합 처리
     function handleDeviceOrientation(event) {
       if (!sensorEnabled) return;
       if (event.beta === null && event.gamma === null && event.alpha === null) return;
@@ -3001,7 +3103,6 @@
         return;
       }
 
-      // 나침반(지자기 센서) 방위각 추출 우선 적용
       let rawAzDeg = null;
       if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
         compassAzDeg = (((event.webkitCompassHeading + screenAngle) % 360) + 360) % 360;
@@ -3050,7 +3151,6 @@
       const deltaFromFilteredAz = shortestAngleDeltaDeg(filteredAzDeg, calibratedAz);
       const deltaFromFilteredAlt = calibratedAlt - filteredAltDeg;
 
-      // 지자기 방위 순간 튐(자철석·구조물 간섭 등) 방지: 자이로 회전율과 함께 검증
       const maxAllowedJump = Math.max(
         SENSOR_MAX_STEP_DEG,
         (Math.abs(gyroYawRateDegPerSec) + Math.abs(gyroPitchRateDegPerSec)) * 0.25 + 6.0
@@ -3557,17 +3657,16 @@
       return `${hh}:00`;
     }
 
-    // 줌(FOV)별 위치 표현 간격:
-    // FOV 11° 이하 -> 10분 단위, FOV 31°~61°(및 그 이상) -> 1시간(60분) 단위
     function getOrbitStepMinutesByFov(currentFov) {
       if (currentFov <= 11) return 10;
       if (currentFov >= 31) return 60;
-      const ratio = (currentFov - 11) / 20; // 11° -> 0.0 (10분), 31° -> 1.0 (60분)
+      const ratio = (currentFov - 11) / 20;
       return Math.round(10 + ratio * 50);
     }
 
     let activeOrbitMarkersCount = 0;
 
+    // 360도 한 바퀴 폐곡선 궤도선 구현
     function updateSelectedOrbitLine(item, baseDate) {
       if (selectedConstellation || !item || !showOrbitAndConstellations) {
         orbitLine.visible = false;
@@ -3596,15 +3695,15 @@
       const stepMinutes = getOrbitStepMinutesByFov(fovDeg);
       const stepMs = stepMinutes * 60 * 1000;
 
+      // 24시간(1440분) 한 바퀴 일주 궤도 폐곡선 샘플링 (시작점 = 종료점)
+      const fullLoopMs = 24 * 3600 * 1000;
       const points = [];
-      const steps = 64;
-      const windowHours = item.groupType === 'spacecraft'
-        ? 2
-        : (stepMinutes <= 15 ? 4 : 12);
+      const steps = 180;
+      const startMs = baseDate.getTime() - fullLoopMs * 0.5;
 
       for (let i = 0; i <= steps; i++) {
-        const tRatio = i / steps - 0.5;
-        const sampleDate = new Date(baseDate.getTime() + tRatio * windowHours * 3600 * 1000);
+        const tMs = startMs + (i / steps) * fullLoopMs;
+        const sampleDate = new Date(tMs);
         const sampleTime = MakeTime(sampleDate);
         const equ = getBodyEquatorial(item, sampleTime, sampleDate);
         const hor = Horizon(sampleTime, observer, equ.ra, equ.dec, 'normal');
@@ -3616,15 +3715,17 @@
       orbitLine.material.color.setHex(item.color);
       orbitLine.visible = true;
 
-      const halfCount = Math.floor((MAX_ORBIT_MARKERS - 1) / 2);
+      // 한 바퀴(24시간) 기준 간격별 시각 마커 배치
+      const totalIntervals = Math.min(MAX_ORBIT_MARKERS, Math.max(6, Math.floor(fullLoopMs / stepMs)));
+      const effectiveStepMs = fullLoopMs / totalIntervals;
       const baseAlignedMs = Math.floor(baseDate.getTime() / stepMs) * stepMs;
 
       let markerIdx = 0;
-      for (let k = -halfCount; k <= halfCount; k++) {
+      for (let k = 0; k < totalIntervals; k++) {
         if (markerIdx >= MAX_ORBIT_MARKERS) break;
-        const tMs = baseAlignedMs + k * stepMs;
+        const tMs = baseAlignedMs + (k - Math.floor(totalIntervals / 2)) * effectiveStepMs;
         const dCurr = new Date(tMs);
-        const dNext = new Date(tMs + stepMs);
+        const dNext = new Date(tMs + effectiveStepMs);
 
         const tCurr = MakeTime(dCurr);
         const tNext = MakeTime(dNext);
@@ -3834,7 +3935,6 @@
           yawDeg = (yawDeg + dYaw + 360) % 360;
           pitchDeg = THREE.MathUtils.clamp(pitchDeg + dPitch, -89.9, 89.9);
 
-          // 휴대폰 화면 이동 시 센서 목표 기준도 함께 동기화해 손을 떼었을 때 원위치로 끌려가는 현상 방지
           if (sensorEnabled && sensorHasData) {
             targetSensorYawDeg = yawDeg;
             targetSensorPitchDeg = pitchDeg;
@@ -4088,6 +4188,7 @@
       skyConstellationStarsGroup.quaternion.copy(skyQuat);
       skyConstellationLinesGroup.quaternion.copy(skyQuat);
       milkyWayGroup.quaternion.copy(skyQuat).multiply(mwAlignQuat);
+      asteroidBeltGroup.quaternion.copy(skyQuat);
     }
 
     function updateConstellationLabelsScreenPos() {
