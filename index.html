@@ -728,7 +728,6 @@
     const SKY_RADIUS = 200;
     const TYPED_SEARCH_STORAGE_KEY = 'today_universe_typed_search_v1';
 
-    // 천체 및 심우주(은하·성운·성단)·인공위성 상세 정보
     const CELESTIAL_FACTS = {
       Earth: {
         title: '지구 (Earth)',
@@ -980,7 +979,6 @@
         parent: '태양'
       },
 
-      // 주요 위성 물리 및 궤도 상세값
       Phobos: {
         title: '포보스 (Phobos)',
         symbol: '화성 제1위성',
@@ -1382,7 +1380,6 @@
         parent: '명왕성'
       },
 
-      // 인공위성 & 우주망원경 (검색 전용)
       ISS: {
         title: '국제우주정거장 (ISS)',
         symbol: '🛰️ LEO',
@@ -1468,7 +1465,6 @@
         parent: '태양-지구 L2'
       },
 
-      // 은하 ("거인의 의회" 및 주요 은하 — 제시된 안드로메다 은하 항목 반영)
       Andromeda: {
         title: '안드로메다 은하 (Andromeda Galaxy)',
         symbol: 'SA(s)b',
@@ -1731,7 +1727,6 @@
         parent: 'IC 342/마페이 은하군 / 거인의 의회'
       },
 
-      // 성운 (제시된 게 성운 항목 반영 + 추가 성운)
       CrabNebula: {
         title: '게 성운 (Crab Nebula)',
         symbol: 'SNR',
@@ -1853,7 +1848,6 @@
         parent: '우리 은하'
       },
 
-      // 성단 (제시된 플레이아데스 성단 항목 반영 + 센타우루스 자리 오메가 성단)
       Pleiades: {
         title: '플레이아데스 성단 (Pleiades)',
         symbol: 'OCl',
@@ -2058,7 +2052,6 @@
       { key: 'Roman', label: '낸시 그레이스 로먼 우주망원경', shortName: '낸시 그레이스 로먼 우주망원경', keplerKey: 'Roman', color: 0xa78bfa, radius: 0.25, hitRadius: 1.0, groupType: 'spacecraft', tag: '우주망원경·검색전용', styleType: 'icy_rock', searchOnly: true },
       { key: 'Euclid', label: '유클리드 우주망원경', shortName: '유클리드 우주망원경', keplerKey: 'Euclid', color: 0x34d399, radius: 0.25, hitRadius: 1.0, groupType: 'spacecraft', tag: '우주망원경·검색전용', styleType: 'venus', searchOnly: true },
 
-      // 은하 ("거인의 의회" 및 주요 은하 — 뿌연 성간 구름 형태 visualKind: 'galaxy')
       { key: 'Andromeda', label: '안드로메다 은하 (거인의 의회)', shortName: '안드로메다 은하', fixedKey: 'Andromeda', color: 0x93c5fd, radius: 7.2, hitRadius: 4.5, groupType: 'dso', visualKind: 'galaxy', tag: '은하·거인의의회' },
       { key: 'MilkyWay', label: '우리 은하 (거인의 의회)', shortName: '우리 은하', fixedKey: 'MilkyWay', color: 0xfef08a, radius: 7.2, hitRadius: 4.5, groupType: 'dso', visualKind: 'galaxy', tag: '은하·거인의의회' },
       { key: 'CentaurusA', label: '센타우루스자리 A (거인의 의회)', shortName: '센타우루스자리 A', fixedKey: 'CentaurusA', color: 0xfdba74, radius: 6.6, hitRadius: 4.2, groupType: 'dso', visualKind: 'galaxy', tag: '은하·거인의의회' },
@@ -2073,7 +2066,6 @@
       { key: 'Maffei2', label: '마페이 2 은하 (거인의 의회)', shortName: '마페이 2', fixedKey: 'Maffei2', color: 0xf59e0b, radius: 5.8, hitRadius: 3.8, groupType: 'dso', visualKind: 'galaxy', tag: '은하·거인의의회' },
       { key: 'IC342', label: 'IC 342 은하 (거인의 의회)', shortName: 'IC 342', fixedKey: 'IC342', color: 0x99f6e4, radius: 6.0, hitRadius: 3.8, groupType: 'dso', visualKind: 'galaxy', tag: '은하·거인의의회' },
 
-      // 성운 (뿌연 구름 형태 visualKind: 'nebula')
       { key: 'CrabNebula', label: '게 성운 (M1)', shortName: '게 성운', fixedKey: 'CrabNebula', color: 0xf472b6, radius: 5.8, hitRadius: 3.6, groupType: 'dso', visualKind: 'nebula', tag: '성운' },
       { key: 'HorseheadNebula', label: '말머리 성운 (B33)', shortName: '말머리 성운', fixedKey: 'HorseheadNebula', color: 0xfb7185, radius: 5.8, hitRadius: 3.6, groupType: 'dso', visualKind: 'nebula', tag: '성운' },
       { key: 'VeilNebula', label: '베일 성운', shortName: '베일 성운', fixedKey: 'VeilNebula', color: 0x67e8f9, radius: 6.6, hitRadius: 4.0, groupType: 'dso', visualKind: 'nebula', tag: '성운' },
@@ -2081,7 +2073,6 @@
       { key: 'OrionNebula', label: '오리온 성운 (M42)', shortName: '오리온 성운', fixedKey: 'OrionNebula', color: 0xf43f5e, radius: 6.5, hitRadius: 4.0, groupType: 'dso', visualKind: 'nebula', tag: '성운' },
       { key: 'CarinaNebula', label: '용골자리 성운 (NGC 3372)', shortName: '용골자리 성운', fixedKey: 'CarinaNebula', color: 0x38bdf8, radius: 6.8, hitRadius: 4.2, groupType: 'dso', visualKind: 'nebula', tag: '성운' },
 
-      // 성단 (별무리 성단 형태 visualKind: 'cluster')
       { key: 'Pleiades', label: '플레이아데스 성단 (M45)', shortName: '플레이아데스 성단', fixedKey: 'Pleiades', color: 0x7dd3fc, radius: 5.5, hitRadius: 3.5, groupType: 'dso', visualKind: 'cluster', tag: '산개성단' },
       { key: 'OmegaCentauri', label: '센타우루스 자리 오메가 성단', shortName: '센타우루스 자리 오메가 성단', fixedKey: 'OmegaCentauri', color: 0xfef08a, radius: 5.8, hitRadius: 3.6, groupType: 'dso', visualKind: 'cluster', tag: '구상성단' }
     ];
@@ -2284,61 +2275,100 @@
       overlapListEl.innerHTML = '';
     }
 
+    function closeInfoDrawer() {
+      bodyInfoDrawer.classList.remove('open');
+      drawerContentEl.innerHTML = '';
+    }
+
     document.getElementById('overlap-close-btn').addEventListener('click', closeOverlapPicker);
+
+    // 정보창 외 다른 버튼·입력·영역을 누르거나 조작하면 정보창이 자동으로 닫힘
+    document.addEventListener('pointerdown', (e) => {
+      if (!bodyInfoDrawer.classList.contains('open')) return;
+      if (bodyInfoDrawer.contains(e.target)) return;
+      closeInfoDrawer();
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (!bodyInfoDrawer.classList.contains('open')) return;
+      if (e.key === 'Escape') {
+        closeInfoDrawer();
+      }
+    });
+
+    function hasMeaningfulValue(val) {
+      if (val === null || val === undefined) return false;
+      const trimmed = String(val).trim();
+      if (!trimmed) return false;
+      const emptyTokens = ['-', '--', '—', '–', '없음', '정보 없음', '미상', 'n/a', 'null', 'undefined'];
+      return !emptyTokens.includes(trimmed.toLowerCase());
+    }
 
     function renderCelestialDetailDrawer(item) {
       if (!item) {
-        bodyInfoDrawer.classList.remove('open');
-        drawerContentEl.innerHTML = '';
+        closeInfoDrawer();
         return;
       }
 
       const fact = CELESTIAL_FACTS[item.key];
-      drawerTitleEl.textContent = fact ? fact.title : item.label;
+      drawerTitleEl.textContent = (fact && hasMeaningfulValue(fact.title)) ? fact.title : item.label;
 
       const rows = [];
       if (fact) {
-        if (fact.symbol) rows.push(['기호', fact.symbol]);
-        if (fact.category) rows.push(['구분', fact.category]);
-        if (fact.formation) rows.push(['형성', fact.formation]);
-      } else {
+        if (hasMeaningfulValue(fact.symbol)) rows.push(['기호', fact.symbol]);
+        if (hasMeaningfulValue(fact.category)) rows.push(['구분', fact.category]);
+        if (hasMeaningfulValue(fact.formation)) rows.push(['형성', fact.formation]);
+      } else if (hasMeaningfulValue(item.tag)) {
         rows.push(['구분', item.tag]);
       }
 
-      let html = '<div class="info-section-label">기본 정보</div>';
-      rows.forEach(([k, v]) => {
-        html += `<div class="info-kv-row"><span class="info-kv-key">${k}</span><span class="info-kv-val">${v}</span></div>`;
-      });
+      const validPhysical = (fact && Array.isArray(fact.physical))
+        ? fact.physical.filter(([k, v]) => hasMeaningfulValue(k) && hasMeaningfulValue(v))
+        : [];
 
-      if (fact && Array.isArray(fact.physical) && fact.physical.length > 0) {
-        html += '<div class="info-section-label">물리적·관측 특징</div>';
-        fact.physical.forEach(([k, v]) => {
-          html += `<div class="info-kv-row"><span class="info-kv-key">${k}</span><span class="info-kv-val">${v}</span></div>`;
-        });
-      }
+      const validOrbital = (fact && Array.isArray(fact.orbital))
+        ? fact.orbital.filter(([k, v]) => hasMeaningfulValue(k) && hasMeaningfulValue(v))
+        : [];
 
-      if (fact && Array.isArray(fact.orbital) && fact.orbital.length > 0) {
-        html += '<div class="info-section-label">궤도·위치 계통</div>';
-        fact.orbital.forEach(([k, v]) => {
-          html += `<div class="info-kv-row"><span class="info-kv-key">${k}</span><span class="info-kv-val">${v}</span></div>`;
-        });
-      }
-
-      const parentVal = fact && fact.parent
+      const parentVal = (fact && hasMeaningfulValue(fact.parent))
         ? fact.parent
         : (NAMED_MOON_AND_KBO_ELEMENTS[item.keplerKey]?.host
             ? TARGET_BODIES.find((b) => b.key === NAMED_MOON_AND_KBO_ELEMENTS[item.keplerKey].host)?.shortName || NAMED_MOON_AND_KBO_ELEMENTS[item.keplerKey].host
-            : '태양계');
-      html += '<div class="info-section-label">모천체</div>';
-      html += `<div class="info-kv-row"><span class="info-kv-key">모천체</span><span class="info-kv-val">${parentVal}</span></div>`;
+            : '');
+
+      let html = '';
+
+      if (rows.length > 0) {
+        html += '<div class="info-section-label">기본 정보</div>';
+        rows.forEach(([k, v]) => {
+          html += `<div class="info-kv-row"><span class="info-kv-key">${k}</span><span class="info-kv-val">${v}</span></div>`;
+        });
+      }
+
+      if (validPhysical.length > 0) {
+        html += '<div class="info-section-label">물리적·관측 특징</div>';
+        validPhysical.forEach(([k, v]) => {
+          html += `<div class="info-kv-row"><span class="info-kv-key">${k}</span><span class="info-kv-val">${v}</span></div>`;
+        });
+      }
+
+      if (validOrbital.length > 0) {
+        html += '<div class="info-section-label">궤도·위치 계통</div>';
+        validOrbital.forEach(([k, v]) => {
+          html += `<div class="info-kv-row"><span class="info-kv-key">${k}</span><span class="info-kv-val">${v}</span></div>`;
+        });
+      }
+
+      if (hasMeaningfulValue(parentVal)) {
+        html += '<div class="info-section-label">모천체</div>';
+        html += `<div class="info-kv-row"><span class="info-kv-key">모천체</span><span class="info-kv-val">${parentVal}</span></div>`;
+      }
 
       drawerContentEl.innerHTML = html;
       bodyInfoDrawer.classList.add('open');
     }
 
-    document.getElementById('drawer-close-btn').addEventListener('click', () => {
-      bodyInfoDrawer.classList.remove('open');
-    });
+    document.getElementById('drawer-close-btn').addEventListener('click', closeInfoDrawer);
 
     const skyDomeGeo = new THREE.SphereGeometry(SKY_RADIUS * 1.65, 48, 32);
     const skyDomeMat = new THREE.ShaderMaterial({
@@ -2596,7 +2626,6 @@
       return tex;
     }
 
-    // 은하수처럼 퍼지는 뿌연 구름 형태(은하·성운·성단) 텍스처 생성
     function createDiffuseCloudTexture(visualKind, baseHex) {
       const size = 256;
       const canvas = document.createElement('canvas');
@@ -3172,7 +3201,6 @@
       let visibleObj = null;
       let ringGroup = null;
 
-      // 은하·성운·성단은 행성 구체 대신 은하수 같은 뿌연 구름/별무리 스프라이트로 구현
       if (item.visualKind === 'galaxy' || item.visualKind === 'nebula' || item.visualKind === 'cluster') {
         const cloudTex = createDiffuseCloudTexture(item.visualKind, item.color);
         const spriteMat = new THREE.SpriteMaterial({
@@ -3296,7 +3324,7 @@
       pitchVel = 0;
       orbitLine.visible = false;
       hideAllOrbitMarkers();
-      renderCelestialDetailDrawer(null);
+      closeInfoDrawer();
 
       const worldCenter = target.localCenter.clone().applyQuaternion(skyConstellationLinesGroup.quaternion);
       const r = worldCenter.length() || 1;
@@ -3535,8 +3563,10 @@
     let dragMode = 'none';
     let lastSinglePos = { x: 0, y: 0 };
     let movedTotal = 0;
+    let didActualDragMove = false;
     let lastPinchDist = null;
     let didTapCandidate = false;
+    const CLICK_THRESHOLD_PX = 8;
 
     function getPinchDistance() {
       const pts = Array.from(activePointers.values());
@@ -3550,22 +3580,24 @@
       container.setPointerCapture(e.pointerId);
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
+      // 클릭/드래그 시작 시 기존 관성 즉시 초기화
+      yawVel = 0;
+      pitchVel = 0;
+
       if (activePointers.size === 1) {
         didTapCandidate = (e.button === 0);
         movedTotal = 0;
+        didActualDragMove = false;
         lastSinglePos = { x: e.clientX, y: e.clientY };
         dragMode = (e.button === 2 || e.shiftKey) ? 'zoom' : 'look';
         if (dragMode === 'look') {
           stopTracking();
         }
-        yawVel = 0;
-        pitchVel = 0;
         container.classList.add('dragging');
       } else if (activePointers.size >= 2) {
         didTapCandidate = false;
+        didActualDragMove = false;
         dragMode = 'pinch';
-        yawVel = 0;
-        pitchVel = 0;
         lastPinchDist = getPinchDistance();
       }
     });
@@ -3589,9 +3621,10 @@
         const dx = curr.x - lastSinglePos.x;
         const dy = curr.y - lastSinglePos.y;
         lastSinglePos = curr;
-        movedTotal += Math.hypot(dx, dy);
+        const stepDist = Math.hypot(dx, dy);
+        movedTotal += stepDist;
 
-        if (movedTotal > 7) {
+        if (movedTotal > CLICK_THRESHOLD_PX) {
           didTapCandidate = false;
           if (dragMode === 'look') {
             stopTracking();
@@ -3607,8 +3640,16 @@
           const dPitch = dy * sensitivity;
           yawDeg = (yawDeg + dYaw + 360) % 360;
           pitchDeg = THREE.MathUtils.clamp(pitchDeg + dPitch, -89.9, 89.9);
-          yawVel = dYaw;
-          pitchVel = dPitch;
+
+          // 클릭이 아닌 실제 드래그 이동일 때만 관성 속도 반영(감도 약 절반 수준)
+          if (movedTotal > CLICK_THRESHOLD_PX && stepDist > 0.5) {
+            didActualDragMove = true;
+            yawVel = dYaw * 0.48;
+            pitchVel = dPitch * 0.48;
+          } else {
+            yawVel = 0;
+            pitchVel = 0;
+          }
         }
       }
     });
@@ -3710,9 +3751,15 @@
     }
 
     function handlePointerRelease(e) {
-      const wasTap = didTapCandidate && activePointers.size === 1 && e.button === 0;
+      const wasTap = didTapCandidate && !didActualDragMove && movedTotal <= CLICK_THRESHOLD_PX && activePointers.size === 1 && e.button === 0;
       const releaseX = e.clientX;
       const releaseY = e.clientY;
+
+      // 단순 클릭이거나 실제 드래그 이동이 없었으면 관성을 남기지 않음
+      if (wasTap || !didActualDragMove || movedTotal <= CLICK_THRESHOLD_PX) {
+        yawVel = 0;
+        pitchVel = 0;
+      }
 
       activePointers.delete(e.pointerId);
       if (container.hasPointerCapture(e.pointerId)) {
@@ -3722,10 +3769,14 @@
       if (activePointers.size === 0) {
         dragMode = 'none';
         didTapCandidate = false;
+        didActualDragMove = false;
         lastPinchDist = null;
         container.classList.remove('dragging');
 
-        if (wasTap && movedTotal <= 7) {
+        if (wasTap) {
+          yawVel = 0;
+          pitchVel = 0;
+
           const rect = renderer.domElement.getBoundingClientRect();
           const ndc = new THREE.Vector2(
             ((releaseX - rect.left) / rect.width) * 2 - 1,
@@ -3986,12 +4037,16 @@
           const dPitch = targetSensorPitchDeg - pitchDeg;
           yawDeg = (yawDeg + dYaw * smoothFactor + 360) % 360;
           pitchDeg = THREE.MathUtils.clamp(pitchDeg + dPitch * smoothFactor, -89.9, 89.9);
-        } else if (Math.abs(yawVel) > 0.005 || Math.abs(pitchVel) > 0.005) {
+        } else if (Math.abs(yawVel) > 0.008 || Math.abs(pitchVel) > 0.008) {
           yawDeg = (yawDeg + yawVel + 360) % 360;
           pitchDeg = THREE.MathUtils.clamp(pitchDeg + pitchVel, -89.9, 89.9);
-          const damping = Math.pow(0.08, dtSec);
+          // 드래그 관성 감쇠를 빠르게 하여 과도한 미끄러짐 방지
+          const damping = Math.pow(0.015, dtSec);
           yawVel *= damping;
           pitchVel *= damping;
+        } else {
+          yawVel = 0;
+          pitchVel = 0;
         }
       }
 
