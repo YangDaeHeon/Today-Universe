@@ -2588,7 +2588,6 @@
     milkyWayGroup.quaternion.copy(mwAlignQuat);
     scene.add(milkyWayGroup);
 
-    // 화성-목성 소행성대 & 트로이 소행성군(L4/L5) 그래픽 생성
     const asteroidBeltGroup = new THREE.Group();
     const beltPositions = [];
     const beltColors = [];
@@ -2606,7 +2605,6 @@
       beltColors.push(0.62, 0.66, 0.72);
     }
 
-    // 목성 트로이 소행성군 그래픽 (L4: +60°, L5: -60° 군집)
     const trojanClusters = [60, -60];
     trojanClusters.forEach((offsetDeg) => {
       const centerRad = THREE.MathUtils.degToRad(offsetDeg);
@@ -2638,7 +2636,6 @@
     asteroidBeltGroup.add(new THREE.Points(beltGeo, beltMat));
     scene.add(asteroidBeltGroup);
 
-    // 태양 흑점 · 목성 대적반 · 해왕성 대흑점 · 토성 카시니 간극 텍스처
     function createCelestialDetailTexture(styleType, baseHex) {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
@@ -2649,7 +2646,6 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       if (styleType === 'sun') {
-        // 태양 광구 밝기 그라데이션 + 흑점(본영/반영)
         const sunGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
         sunGrad.addColorStop(0, 'rgba(255, 210, 60, 0.35)');
         sunGrad.addColorStop(0.5, 'rgba(255, 245, 160, 0.25)');
@@ -2694,7 +2690,6 @@
           ctx.fillRect(0, y, canvas.width, canvas.height / 16 + 1);
         }
 
-        // 목성 대적반
         const grsX = 330;
         const grsY = 168;
         const grsRx = 38;
@@ -2724,7 +2719,6 @@
         ctx.stroke();
         ctx.restore();
       } else if (styleType === 'neptune') {
-        // 해왕성 대기 줄무늬 + 남반구 대흑점(Great Dark Spot)
         for (let i = 0; i < 12; i++) {
           ctx.fillStyle = i % 2 === 0 ? 'rgba(29, 78, 216, 0.28)' : 'rgba(147, 197, 253, 0.16)';
           ctx.fillRect(0, (i / 12) * canvas.height, canvas.width, canvas.height / 12 + 1);
@@ -2744,7 +2738,6 @@
         ctx.ellipse(gdsX, gdsY, gdsRx, gdsRy, -0.06, 0, Math.PI * 2);
         ctx.fill();
 
-        // 대흑점 가장자리 밝은 메탄 권운
         ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
         ctx.beginPath();
         ctx.ellipse(gdsX + 12, gdsY - 12, 12, 3.5, 0.12, 0, Math.PI * 2);
@@ -3071,23 +3064,87 @@
       return 0;
     }
 
+    // --- 센서 융합(상보필터) 핸들러 ~ 보정 완료 함수 ---
+    function unwrapAngleDeltaDeg(prevDeg, nextDeg) {
+      if (prevDeg === null || nextDeg === null) return 0;
+      return shortestAngleDeltaDeg(prevDeg, nextDeg);
+    }
+
+    function computePitchFromOrientationOrAccel(event, screenAngle) {
+      const beta = typeof event.beta === 'number' && !Number.isNaN(event.beta) ? event.beta : null;
+      const gamma = typeof event.gamma === 'number' && !Number.isNaN(event.gamma) ? event.gamma : null;
+
+      let orientPitch = null;
+      if (beta !== null || gamma !== null) {
+        const b = beta ?? 90;
+        const g = gamma ?? 0;
+        if (screenAngle === 90) {
+          orientPitch = -g;
+        } else if (screenAngle === 270) {
+          orientPitch = g;
+        } else if (screenAngle === 180) {
+          orientPitch = 90 - b;
+        } else {
+          orientPitch = b - 90;
+        }
+      }
+
+      if (orientPitch !== null && accelPitchDeg !== null) {
+        const gravityWeight = Math.max(0, 1 - Math.abs(accelNormG - 1.0) * 2.5) * 0.25;
+        return orientPitch * (1 - gravityWeight) + accelPitchDeg * gravityWeight;
+      }
+      return orientPitch ?? accelPitchDeg;
+    }
+
     function handleDeviceMotion(event) {
       if (!sensorEnabled) return;
+
+      const nowMs = performance.now();
+      const dtMotionSec = lastMotionMs !== null
+        ? THREE.MathUtils.clamp((nowMs - lastMotionMs) / 1000, 0.004, 0.1)
+        : 0.016;
+      lastMotionMs = nowMs;
 
       const acc = event.accelerationIncludingGravity || event.acceleration;
       if (acc && typeof acc.x === 'number' && typeof acc.y === 'number' && typeof acc.z === 'number') {
         const mag = Math.hypot(acc.x, acc.y, acc.z);
         if (mag > 1) {
           accelNormG = mag / 9.80665;
+          const screenAngle = getScreenOrientationAngleDeg();
+          let rawPitch = rad2deg(Math.asin(THREE.MathUtils.clamp(acc.y / mag, -1, 1)));
+          if (screenAngle === 90) {
+            rawPitch = rad2deg(Math.asin(THREE.MathUtils.clamp(-acc.x / mag, -1, 1)));
+          } else if (screenAngle === 270) {
+            rawPitch = rad2deg(Math.asin(THREE.MathUtils.clamp(acc.x / mag, -1, 1)));
+          }
+          accelPitchDeg = accelPitchDeg === null
+            ? rawPitch
+            : accelPitchDeg * 0.8 + rawPitch * 0.2;
         }
       }
 
       const rr = event.rotationRate;
       if (rr) {
-        const alphaRate = typeof rr.alpha === 'number' ? rr.alpha : 0;
-        const betaRate = typeof rr.beta === 'number' ? rr.beta : 0;
+        const alphaRate = typeof rr.alpha === 'number' && !Number.isNaN(rr.alpha) ? rr.alpha : 0;
+        const betaRate = typeof rr.beta === 'number' && !Number.isNaN(rr.beta) ? rr.beta : 0;
         gyroYawRateDegPerSec = alphaRate;
         gyroPitchRateDegPerSec = betaRate;
+
+        if (sensorHasData && fusedYawDeg !== null && fusedPitchDeg !== null && accelNormG <= 2.6) {
+          const screenAngle = getScreenOrientationAngleDeg();
+          const yawSign = screenAngle === 180 ? 1 : -1;
+          const dYawGyro = yawSign * alphaRate * dtMotionSec * 0.45;
+          const dPitchGyro = -betaRate * dtMotionSec * 0.25;
+
+          if (Math.abs(dYawGyro) < 12) {
+            fusedYawDeg = (((fusedYawDeg + dYawGyro) % 360) + 360) % 360;
+          }
+          if (Math.abs(dPitchGyro) < 12) {
+            fusedPitchDeg = THREE.MathUtils.clamp(fusedPitchDeg + dPitchGyro, -89.9, 89.9);
+          }
+          targetSensorYawDeg = fusedYawDeg;
+          targetSensorPitchDeg = fusedPitchDeg;
+        }
       }
     }
 
@@ -3097,8 +3154,9 @@
 
       const screenAngle = getScreenOrientationAngleDeg();
       if (lastOrientationAngle !== null && lastOrientationAngle !== screenAngle) {
-        filteredAzDeg = null;
-        filteredAltDeg = null;
+        fusedYawDeg = null;
+        fusedPitchDeg = null;
+        lastCompassAzDeg = null;
       }
       lastOrientationAngle = screenAngle;
 
@@ -3106,77 +3164,55 @@
         return;
       }
 
-      let rawAzDeg = null;
+      let rawCompassDeg = null;
       if (typeof event.webkitCompassHeading === 'number' && !Number.isNaN(event.webkitCompassHeading)) {
-        compassAzDeg = (((event.webkitCompassHeading + screenAngle) % 360) + 360) % 360;
-        rawAzDeg = compassAzDeg;
+        rawCompassDeg = (((event.webkitCompassHeading + screenAngle) % 360) + 360) % 360;
       } else if (typeof event.alpha === 'number' && !Number.isNaN(event.alpha)) {
-        const alphaAz = ((((360 - event.alpha) + screenAngle) % 360) + 360) % 360;
-        if (event.absolute === true || compassAzDeg === null) {
-          compassAzDeg = alphaAz;
-        }
-        rawAzDeg = compassAzDeg;
+        rawCompassDeg = ((((360 - event.alpha) + screenAngle) % 360) + 360) % 360;
       }
 
-      const beta = typeof event.beta === 'number' && !Number.isNaN(event.beta) ? event.beta : 90;
-      const gamma = typeof event.gamma === 'number' && !Number.isNaN(event.gamma) ? event.gamma : 0;
-
-      let effectivePitchFromSensors = pitchDeg;
-      if (screenAngle === 90) {
-        effectivePitchFromSensors = THREE.MathUtils.clamp(-gamma, -89.9, 89.9);
-      } else if (screenAngle === 270) {
-        effectivePitchFromSensors = THREE.MathUtils.clamp(gamma, -89.9, 89.9);
-      } else if (screenAngle === 180) {
-        effectivePitchFromSensors = THREE.MathUtils.clamp(90 - beta, -89.9, 89.9);
-      } else {
-        effectivePitchFromSensors = THREE.MathUtils.clamp(beta - 90, -89.9, 89.9);
+      const rawPitchDeg = computePitchFromOrientationOrAccel(event, screenAngle);
+      if (rawCompassDeg === null || rawPitchDeg === null || !Number.isFinite(rawCompassDeg) || !Number.isFinite(rawPitchDeg)) {
+        return;
       }
 
-      if (rawAzDeg === null || !Number.isFinite(rawAzDeg) || !Number.isFinite(effectivePitchFromSensors)) return;
-
-      const calibratedAz = (((rawAzDeg + compassYawOffsetDeg) % 360) + 360) % 360;
-      const calibratedAlt = THREE.MathUtils.clamp(effectivePitchFromSensors + pitchAxisOffsetDeg, -89.9, 89.9);
+      const calibratedCompassDeg = (((rawCompassDeg + compassYawOffsetDeg) % 360) + 360) % 360;
+      const calibratedPitchDeg = THREE.MathUtils.clamp(rawPitchDeg + pitchAxisOffsetDeg, -89.9, 89.9);
 
       if (isCalibrating) {
-        calYawSamples.push(calibratedAz);
-        calPitchSamples.push(calibratedAlt);
+        calYawSamples.push(calibratedCompassDeg);
+        calPitchSamples.push(calibratedPitchDeg);
       }
 
-      if (filteredAzDeg === null || filteredAltDeg === null) {
-        filteredAzDeg = calibratedAz;
-        filteredAltDeg = calibratedAlt;
-        targetSensorYawDeg = yawDeg;
-        targetSensorPitchDeg = pitchDeg;
+      if (fusedYawDeg === null || fusedPitchDeg === null) {
+        fusedYawDeg = calibratedCompassDeg;
+        fusedPitchDeg = calibratedPitchDeg;
+        lastCompassAzDeg = calibratedCompassDeg;
+        targetSensorYawDeg = fusedYawDeg;
+        targetSensorPitchDeg = fusedPitchDeg;
         sensorHasData = true;
         return;
       }
 
-      const deltaFromFilteredAz = shortestAngleDeltaDeg(filteredAzDeg, calibratedAz);
-      const deltaFromFilteredAlt = calibratedAlt - filteredAltDeg;
+      const compassJump = Math.abs(unwrapAngleDeltaDeg(lastCompassAzDeg, calibratedCompassDeg));
+      lastCompassAzDeg = calibratedCompassDeg;
 
-      const maxAllowedJump = Math.max(
-        SENSOR_MAX_STEP_DEG,
-        (Math.abs(gyroYawRateDegPerSec) + Math.abs(gyroPitchRateDegPerSec)) * 0.25 + 6.0
-      );
-      if (Math.abs(deltaFromFilteredAz) > maxAllowedJump || Math.abs(deltaFromFilteredAlt) > maxAllowedJump) {
-        return;
-      }
+      const angularSpeed = Math.hypot(gyroYawRateDegPerSec, gyroPitchRateDegPerSec);
+      const jitterPenalty = Math.max(0, accelNormG - 1.0) * 0.45 + (compassJump > 18 ? 0.5 : 0);
+      const motionSlowdown = THREE.MathUtils.clamp(angularSpeed / 90, 0, 0.75);
+      const zoomFactor = THREE.MathUtils.clamp(fovDeg / 65, 0.45, 1.15);
 
-      const alphaFilter = 0.26;
-      filteredAzDeg = (((filteredAzDeg + deltaFromFilteredAz * alphaFilter) % 360) + 360) % 360;
-      filteredAltDeg = THREE.MathUtils.clamp(filteredAltDeg + deltaFromFilteredAlt * alphaFilter, -89.9, 89.9);
+      const yawAlpha = THREE.MathUtils.clamp((0.18 * (1 - motionSlowdown) * zoomFactor) / (1 + jitterPenalty), 0.02, 0.24);
+      const pitchAlpha = THREE.MathUtils.clamp((0.26 * zoomFactor) / (1 + jitterPenalty), 0.04, 0.34);
 
-      let stepAz = shortestAngleDeltaDeg(targetSensorYawDeg, filteredAzDeg);
-      let stepAlt = filteredAltDeg - targetSensorPitchDeg;
+      const yawErr = shortestAngleDeltaDeg(fusedYawDeg, calibratedCompassDeg);
+      const pitchErr = calibratedPitchDeg - fusedPitchDeg;
 
-      if (Math.abs(stepAz) < SENSOR_DEADZONE_DEG) stepAz = 0;
-      if (Math.abs(stepAlt) < SENSOR_DEADZONE_DEG) stepAlt = 0;
+      fusedYawDeg = (((fusedYawDeg + yawErr * yawAlpha) % 360) + 360) % 360;
+      fusedPitchDeg = THREE.MathUtils.clamp(fusedPitchDeg + pitchErr * pitchAlpha, -89.9, 89.9);
 
-      if (stepAz !== 0 || stepAlt !== 0) {
-        targetSensorYawDeg = (((targetSensorYawDeg + stepAz) % 360) + 360) % 360;
-        targetSensorPitchDeg = THREE.MathUtils.clamp(targetSensorPitchDeg + stepAlt, -89.9, 89.9);
-      }
-
+      targetSensorYawDeg = fusedYawDeg;
+      targetSensorPitchDeg = fusedPitchDeg;
       sensorHasData = true;
     }
 
@@ -3192,9 +3228,10 @@
         if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
           await DeviceMotionEvent.requestPermission().catch(() => null);
         }
-        filteredAzDeg = null;
-        filteredAltDeg = null;
-        compassAzDeg = null;
+        fusedYawDeg = null;
+        fusedPitchDeg = null;
+        lastCompassAzDeg = null;
+        lastMotionMs = performance.now();
         lastOrientationAngle = getScreenOrientationAngleDeg();
         window.addEventListener('deviceorientation', handleDeviceOrientation, true);
         window.addEventListener('devicemotion', handleDeviceMotion, true);
@@ -3210,9 +3247,10 @@
       window.removeEventListener('devicemotion', handleDeviceMotion, true);
       sensorEnabled = false;
       sensorHasData = false;
-      filteredAzDeg = null;
-      filteredAltDeg = null;
-      compassAzDeg = null;
+      fusedYawDeg = null;
+      fusedPitchDeg = null;
+      lastCompassAzDeg = null;
+      lastMotionMs = null;
       sensorBtn.textContent = '나침반·가속도·자이로 ON';
     }
 
@@ -3260,6 +3298,8 @@
 
         const meanPitchDeg = calPitchSamples.reduce((a, b) => a + b, 0) / calPitchSamples.length;
         pitchAxisOffsetDeg = THREE.MathUtils.clamp(pitchDeg - meanPitchDeg, -45, 45);
+        fusedYawDeg = null;
+        fusedPitchDeg = null;
       }
     }
 
@@ -3669,7 +3709,6 @@
 
     let activeOrbitMarkersCount = 0;
 
-    // 360도 한 바퀴 폐곡선 궤도선 구현
     function updateSelectedOrbitLine(item, baseDate) {
       if (selectedConstellation || !item || !showOrbitAndConstellations) {
         orbitLine.visible = false;
@@ -3698,7 +3737,6 @@
       const stepMinutes = getOrbitStepMinutesByFov(fovDeg);
       const stepMs = stepMinutes * 60 * 1000;
 
-      // 24시간(1440분) 한 바퀴 일주 궤도 폐곡선 샘플링 (시작점 = 종료점)
       const fullLoopMs = 24 * 3600 * 1000;
       const points = [];
       const steps = 180;
@@ -3718,7 +3756,6 @@
       orbitLine.material.color.setHex(item.color);
       orbitLine.visible = true;
 
-      // 한 바퀴(24시간) 기준 간격별 시각 마커 배치
       const totalIntervals = Math.min(MAX_ORBIT_MARKERS, Math.max(6, Math.floor(fullLoopMs / stepMs)));
       const effectiveStepMs = fullLoopMs / totalIntervals;
       const baseAlignedMs = Math.floor(baseDate.getTime() / stepMs) * stepMs;
@@ -3941,6 +3978,8 @@
           if (sensorEnabled && sensorHasData) {
             targetSensorYawDeg = yawDeg;
             targetSensorPitchDeg = pitchDeg;
+            fusedYawDeg = yawDeg;
+            fusedPitchDeg = pitchDeg;
           }
 
           if (movedTotal > CLICK_THRESHOLD_PX && stepDist > 0.5) {
@@ -4333,7 +4372,9 @@
 
       if (!isTracking && dragMode === 'none') {
         if (sensorEnabled && sensorHasData) {
-          const smoothFactor = 1 - Math.exp(-dtSec * 10.0);
+          const zoomDamping = THREE.MathUtils.clamp(fovDeg / 65, 0.35, 1.0);
+          const smoothRate = 7.5 * zoomDamping;
+          const smoothFactor = 1 - Math.exp(-dtSec * smoothRate);
           const dYaw = shortestAngleDeltaDeg(yawDeg, targetSensorYawDeg);
           const dPitch = targetSensorPitchDeg - pitchDeg;
           yawDeg = (((yawDeg + dYaw * smoothFactor) % 360) + 360) % 360;
@@ -4362,8 +4403,9 @@
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
       if (sensorEnabled) {
-        filteredAzDeg = null;
-        filteredAltDeg = null;
+        fusedYawDeg = null;
+        fusedPitchDeg = null;
+        lastCompassAzDeg = null;
       }
       const selectedItem = TARGET_BODIES.find((b) => b.key === selectedBodyKey);
       updateSelectedOrbitLine(selectedItem, observerDate);
