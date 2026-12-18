@@ -2250,15 +2250,18 @@
     let sensorHasData = false;
     let targetSensorYawDeg = 180;
     let targetSensorPitchDeg = 18;
-    let filteredAzDeg = null;
-    let filteredAltDeg = null;
-    let compassAzDeg = null;
+
+    // 센서 융합(상보필터) 상태값
+    let fusedYawDeg = null;
+    let fusedPitchDeg = null;
+    let lastCompassAzDeg = null;
+    let lastMotionMs = null;
+
     let gyroYawRateDegPerSec = 0;
     let gyroPitchRateDegPerSec = 0;
     let accelNormG = 1.0;
+    let accelPitchDeg = null;
     let lastOrientationAngle = null;
-    const SENSOR_DEADZONE_DEG = 0.2;
-    const SENSOR_MAX_STEP_DEG = 10.0;
 
     let compassYawOffsetDeg = 0;
     let pitchAxisOffsetDeg = 0;
